@@ -275,7 +275,8 @@ def ranked_queryset(narrowed, text: str = ""):
         order.append("-score")
     return (
         narrowed.annotate(
-            bucket_rank=Coalesce("completeness_bucket", 0), shuffle=ordering.DailyShuffle(ordering.today())
+            bucket_rank=Coalesce("completeness_bucket", 0),
+            shuffle=ordering.DailyShuffle(ordering.today()),
         )
         .order_by(*order, "-bucket_rank", "shuffle", "artist_id", "pk")
         .values_list("pk", flat=True)
