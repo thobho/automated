@@ -11,6 +11,9 @@ from django.template import Context, Template
 from apps.accounts.tests.conftest import make_artist, run_worker
 from apps.artists.models import Artist
 from apps.core.testing import in_memory_queue
+from apps.notifications import services as notification_services
+from apps.notifications.models import OutboxEmail
+from apps.notifications.tasks import send_email
 from apps.trust import services, tasks
 from apps.trust.errors import (
     DocumentImmutable,
@@ -51,6 +54,12 @@ def queue():
         yield connector
 
 
+@pytest.fixture(autouse=True)
+def run_on_commit_now(monkeypatch):
+    """The test transaction never commits: run the outbox's `on_commit` enqueue at once."""
+    monkeypatch.setattr(notification_services.transaction, "on_commit", lambda func: func())
+
+
 def make_all(artist, *, valid_until=None, now=NOW):
     for kind in STATEMENT_KINDS:
         services.make_statement(
@@ -71,7 +80,7 @@ def counted_kinds(artist, now=NOW):
 
 
 def reminder_jobs(queue):
-    return [j for j in queue.jobs.values() if j["task_name"] == "trust.send_insurance_reminder"]
+    return [j for j in queue.jobs.values() if j["task_name"] == "notifications.send_email"]
 
 
 # --- wordings --------------------------------------------------------------------------------
@@ -228,7 +237,11 @@ def test_oc_valid_until_yesterday_expires_and_reminds_once(artist, wordings, que
     jobs = reminder_jobs(queue)
     assert len(jobs) == 1
     assert jobs[0]["queue_name"] == "email"
-    assert jobs[0]["args"] == {"statement_id": state_of(artist, K.INSURANCE).latest.pk}
+    statement_id = state_of(artist, K.INSURANCE).latest.pk
+    record = OutboxEmail.objects.get()
+    assert record.event_key == f"insurance_expired:{statement_id}"
+    assert record.kind == "insurance_expired"
+    assert jobs[0]["args"] == {"outbox_id": record.pk}
     assert EMAIL not in repr(queue.jobs)  # ids only in the job table
 
     assert services.queue_insurance_reminders(now=NOW) == 0
@@ -278,7 +291,7 @@ def test_periodic_job_queues_and_email_job_sends_plain_polish_text(artist, wordi
         tasks.check_insurance_expiry(timestamp=int(NOW.timestamp()))
         jobs = reminder_jobs(queue)
         assert len(jobs) == 1
-        tasks.send_insurance_reminder(**jobs[0]["args"])
+        send_email(**jobs[0]["args"])
     assert len(mail.outbox) == 1
     message = mail.outbox[0]
     assert message.to == [EMAIL]
@@ -298,13 +311,25 @@ def test_worker_runs_the_reminder_job(artist, wordings, queue):
     assert len(mail.outbox) == 1 and mail.outbox[0].to == [EMAIL]
 
 
-def test_reminder_email_skips_missing_or_inactive(artist, wordings):
-    assert services.send_insurance_reminder(999999) is False
-    row = services.make_statement(artist, K.INSURANCE, valid_until=YESTERDAY, now=NOW)
+def test_reminder_email_skips_inactive_account(artist, wordings, queue):
+    services.make_statement(artist, K.INSURANCE, valid_until=YESTERDAY, now=NOW - timedelta(9))
     artist.user.is_active = False
     artist.user.save()
-    assert services.send_insurance_reminder(row.pk) is False
+    assert services.queue_insurance_reminders(now=NOW) == 0
+    assert OutboxEmail.objects.count() == 0
     assert mail.outbox == []
+
+
+def test_expiry_job_run_twice_sends_exactly_one_email(artist, wordings, queue):
+    services.make_statement(artist, K.INSURANCE, valid_until=YESTERDAY, now=NOW - timedelta(9))
+    services.queue_insurance_reminders(now=NOW)
+    services.queue_insurance_reminders(now=NOW)
+    # Even if the reminder marker were lost, the outbox key still holds the second call back.
+    StatementReminder.objects.all().delete()
+    services.queue_insurance_reminders(now=NOW)
+    for job in reminder_jobs(queue):
+        send_email(**job["args"])
+    assert len(mail.outbox) == 1 and OutboxEmail.objects.count() == 1
 
 
 def test_periodic_task_is_scheduled_daily():
@@ -312,7 +337,7 @@ def test_periodic_task_is_scheduled_daily():
 
     crons = {task.task.name: task.cron for task in app.periodic_registry.periodic_tasks.values()}
     assert crons["trust.check_insurance_expiry"] == "0 7 * * *"
-    assert tasks.send_insurance_reminder.queue == "email"
+    assert send_email.queue == "email"
 
 
 # --- badges ----------------------------------------------------------------------------------
