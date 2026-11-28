@@ -11,11 +11,17 @@ Key, highest first:
    per-visitor state; it changes at midnight Warsaw time and is stable across pages.
 
 There is deliberately no field, flag or setting that lifts one artist (D16: no paid boosts).
+
+On PostgreSQL the list is ordered and paginated in the database (`listing.ranked_queryset`, US-4.7)
+with the same key: `DailyShuffle` is step 4 in SQL. Step 2 is a constant until US-8.3; the verified
+column goes into that query too when it exists.
 """
 
 import hashlib
 from datetime import date
 
+from django.db.models import BinaryField, F, Func, TextField, Value
+from django.db.models.functions import Cast
 from django.utils import timezone
 
 BUCKET_SIZE = 10  # completeness percent rounded down to tens: 0, 10, ..., 100
@@ -33,6 +39,24 @@ def today() -> date:
 def shuffle_key(artist_id: int, day: date) -> int:
     digest = hashlib.sha256(f"{day.isoformat()}:{artist_id}".encode()).digest()
     return int.from_bytes(digest[:8], "big")
+
+
+class DailyShuffle(Func):
+    """PostgreSQL: `shuffle_key` in SQL. The first 8 bytes of SHA-256 of "<day>:<artist id>" as
+    `bytea`; bytes compare as unsigned big-endian, which is the order of
+    `int.from_bytes(digest[:8], "big")`. A test keeps the two orders equal."""
+
+    template = "substring(sha256(convert_to(%(expressions)s, 'UTF8')) from 1 for 8)"
+    output_field = BinaryField()
+
+    def __init__(self, day: date):
+        text = Func(
+            Cast(Value(f"{day.isoformat()}:"), TextField()),
+            Cast(F("artist_id"), TextField()),
+            function="concat",
+            output_field=TextField(),
+        )
+        super().__init__(text)
 
 
 def order_key(*, score: int, verified: bool, bucket: int, artist_id: int, day: date) -> tuple:
