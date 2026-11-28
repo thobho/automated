@@ -14,7 +14,8 @@ disappears at once even before its row is removed. No e-mail or phone is copied 
 from dataclasses import dataclass, replace
 
 from django.core.paginator import EmptyPage, Paginator
-from django.db import transaction
+from django.db import connection, transaction
+from django.db.models.functions import Coalesce
 
 from apps.artists.models import Artist, ArtistType, Audience, Material, MaterialKind, ScanStatus
 from apps.core.regions import Voivodeship
@@ -33,6 +34,17 @@ def is_verified(artist_id: int) -> bool:
     """Whether the artist shows the "zweryfikowany" badge. Artist verification comes with US-8.3;
     until then nobody is verified. The one place that decides."""
     return False
+
+
+_NOBODY_VERIFIED = is_verified
+
+
+def _order_in_database() -> bool:
+    """The list is ordered by the database on PostgreSQL, while nobody can be verified (the SQL
+    key has no verified step). When US-8.3 makes `is_verified` real, add a verified column or
+    expression to `ranked_queryset` and drop this second condition; until then a replaced
+    `is_verified` makes the Python order (`ranked_ids`) apply, so the two never disagree."""
+    return connection.vendor == "postgresql" and is_verified is _NOBODY_VERIFIED
 
 
 # --- writing the read model ----------------------------------------------------------------------
@@ -253,6 +265,24 @@ def ranked_ids(narrowed, text: str = "") -> list[int]:
     return [pk for _, pk in keyed]
 
 
+def ranked_queryset(narrowed, text: str = ""):
+    """PostgreSQL: the same order as `ranked_ids`, made by the database (US-4.7): a queryset of row
+    ids that the paginator counts and slices, so only one page of ids is fetched."""
+    query = search.Query(text) if text else None
+    order = []
+    if query is not None and query.terms:
+        narrowed = narrowed.filter(query.condition()).annotate(score=query.score_expression())
+        order.append("-score")
+    return (
+        narrowed.annotate(
+            bucket_rank=Coalesce("completeness_bucket", 0),
+            shuffle=ordering.DailyShuffle(ordering.today()),
+        )
+        .order_by(*order, "-bucket_rank", "shuffle", "artist_id", "pk")
+        .values_list("pk", flat=True)
+    )
+
+
 def cards_page(raw_number: str | None, filters: Filters | None = None) -> CardsPage | None:
     """The cards of one page; `raw_number` is the `?strona=` text (None = page 1), `filters` the
     parsed filters of US-4.2. None for anything that is not a page that exists."""
@@ -262,13 +292,18 @@ def cards_page(raw_number: str | None, filters: Filters | None = None) -> CardsP
         return None
     filters = filters or Filters()
     narrowed = filters_module.apply(public_entries(), filters)
-    paginator = Paginator(ranked_ids(narrowed, filters.q), PAGE_SIZE)
+    if _order_in_database():
+        ranked = ranked_queryset(narrowed, filters.q)
+    else:  # SQLite (local test fallback): no SHA-256 in SQL, so the order is made in Python
+        ranked = ranked_ids(narrowed, filters.q)
+    paginator = Paginator(ranked, PAGE_SIZE)
     try:
         page = paginator.page(int(raw_number))
     except EmptyPage:
         return None
-    rows = CatalogEntry.objects.select_related("artist").in_bulk(page.object_list)
-    entries = [rows[pk] for pk in page.object_list if pk in rows]
+    page_ids = list(page.object_list)
+    rows = CatalogEntry.objects.select_related("artist").in_bulk(page_ids)
+    entries = [rows[pk] for pk in page_ids if pk in rows]
     photos = _photos(entries)
     return CardsPage(
         cards=[_card(entry, photos) for entry in entries],

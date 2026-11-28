@@ -25,7 +25,7 @@ logged or stored.
 import re
 import unicodedata
 
-from django.db.models import Q
+from django.db.models import Case, IntegerField, Q, Value, When
 
 MAX_QUERY_LENGTH = 100
 MAX_WORDS = 8  # more words than this in a query add nothing, and each one costs a SQL condition
@@ -136,6 +136,23 @@ class Query:
             for v in typo:
                 cond |= Q(search_fuzzy__contains=f" {v} ")
         return cond
+
+    def score_expression(self):
+        """`score()` as a SQL expression, so the database can order by it (US-4.7)."""
+        total = Value(0, output_field=IntegerField())
+        for s, typo in self.terms:
+            token = f" {s} "
+            cases = [
+                When(search_name__contains=token, then=Value(100)),
+                When(search_other__contains=token, then=Value(10)),
+            ]
+            fuzzy = Q()
+            for v in typo:
+                fuzzy |= Q(search_fuzzy__contains=f" {v} ")
+            if typo:
+                cases.append(When(fuzzy, then=Value(1)))
+            total = total + Case(*cases, default=Value(0), output_field=IntegerField())
+        return total
 
     def score(self, entry) -> int:
         """Name match 100, offer or topic match 10, typo-only match 1, per word."""
