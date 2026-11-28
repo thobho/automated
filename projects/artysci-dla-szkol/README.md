@@ -1113,5 +1113,6 @@ score, D129), then verified, then profile completeness in buckets of 10 points, 
 shuffle (SHA-256 of the date and the artist id; no cookie, no stored randomness). Completeness is
 stored in `CatalogEntry.completeness_bucket` only when the page is published or "Opublikuj zmiany"
 is used; `rebuild_catalog` (every deploy) keeps the stored value, so draft edits move nobody. There is no boost, priority or paid field, by design. Code:
-`apps/catalog/ordering.py` and `listing.ranked_ids()`. Rows that existed before migration 0005 have
-bucket 0 until their artist next publishes.
+`apps/catalog/ordering.py` and `listing.ranked_ids()`. Rows that existed before migration 0005 start
+with no bucket (NULL, sorted like 0); the first `rebuild_catalog` fills it for every artist whose
+draft equals the published page, the rest get it at their next "Opublikuj zmiany".

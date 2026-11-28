@@ -90,11 +90,13 @@ def sync(artist: Artist, *, refresh_completeness: bool = False) -> bool:
     """Make the artist's row match the snapshot: written when the artist is publicly visible and
     has a snapshot, removed otherwise. Returns whether a row exists afterwards.
 
-    The completeness bucket is taken from the live data only with `refresh_completeness` (publish,
-    "Opublikuj zmiany"). Otherwise (rebuild, deploy) an existing row keeps its stored bucket, so
-    draft edits never move the artist (D16, D130); a missing row gets it computed."""
+    The completeness bucket is taken from the live data with `refresh_completeness` (publish,
+    "Opublikuj zmiany"). Otherwise (rebuild, deploy) a stored bucket is kept, so draft edits never
+    move the artist (D16, D130). A bucket not known yet (a missing row, or NULL from before
+    migration 0005) is computed only when the draft equals the snapshot; else it stays None."""
     from apps.profiles.completeness import completeness_percent
     from apps.profiles.models import PublishedPage
+    from apps.profiles.publication import has_unpublished_changes
 
     with transaction.atomic():
         current = Artist.objects.published().filter(pk=artist.pk, slug__isnull=False).first()
@@ -104,9 +106,8 @@ def sync(artist: Artist, *, refresh_completeness: bool = False) -> bool:
             return False
         artist = current
         existing = CatalogEntry.objects.filter(artist_id=artist.pk).first()
-        if existing is not None and not refresh_completeness:
-            bucket = existing.completeness_bucket
-        else:
+        bucket = existing.completeness_bucket if existing is not None else None
+        if refresh_completeness or (bucket is None and not has_unpublished_changes(artist)):
             bucket = ordering.completeness_bucket(completeness_percent(artist))
         values = _values(artist, snapshot, bucket)
         # Slugs are never reused; still clear a stale row holding it so the unique index is safe.
@@ -241,7 +242,7 @@ def ranked_ids(narrowed, text: str = "") -> list[int]:
             ordering.order_key(
                 score=score,
                 verified=is_verified(row.artist_id),
-                bucket=row.completeness_bucket,
+                bucket=row.completeness_bucket or 0,  # None = not known yet, sorts like 0
                 artist_id=row.artist_id,
                 day=day,
             ),

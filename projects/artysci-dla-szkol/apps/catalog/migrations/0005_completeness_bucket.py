@@ -8,10 +8,12 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        # Existing rows get 0 until `rebuild_catalog` (run after migrate) writes the real value.
+        # Existing rows get NULL (not computed yet). `rebuild_catalog` (run after migrate) fills it
+        # from the live data when the artist has no unpublished changes (the draft equals the
+        # snapshot); otherwise it stays NULL (sorted like 0) until the next "Opublikuj zmiany".
         migrations.AddField(
             model_name="catalogentry",
             name="completeness_bucket",
-            field=models.PositiveSmallIntegerField(default=0),
+            field=models.PositiveSmallIntegerField(blank=True, null=True),
         ),
     ]

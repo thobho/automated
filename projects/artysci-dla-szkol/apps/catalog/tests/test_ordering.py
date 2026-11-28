@@ -174,6 +174,36 @@ def test_rebuild_computes_the_bucket_of_a_missing_row():
     assert CatalogEntry.objects.get(artist=artist).completeness_bucket > 0
 
 
+def test_rebuild_backfills_a_null_bucket_from_the_published_state():
+    """A row from before migration 0005 (NULL) gets its real bucket on the next deploy when the
+    draft equals the snapshot."""
+    from apps.profiles.tests.test_publication import make_ready
+
+    artist = publication.publish(make_ready("stary@example.invalid"))
+    expected = CatalogEntry.objects.get(artist=artist).completeness_bucket
+    assert expected > 0
+    CatalogEntry.objects.filter(artist=artist).update(completeness_bucket=None)
+    assert not publication.has_unpublished_changes(artist)
+    listing.rebuild_all()
+    assert CatalogEntry.objects.get(artist=artist).completeness_bucket == expected
+
+
+def test_rebuild_does_not_backfill_a_null_bucket_from_a_draft():
+    from apps.profiles.tests.test_publication import make_ready
+
+    artist = publication.publish(make_ready("szkic@example.invalid"))
+    CatalogEntry.objects.filter(artist=artist).update(completeness_bucket=None)
+    add_material(
+        artist, MaterialKind.PHOTO, storage_key="p/11.jpg", alt_text="Scena", checks_version=1
+    )
+    assert publication.has_unpublished_changes(artist)
+    listing.rebuild_all()
+    assert CatalogEntry.objects.get(artist=artist).completeness_bucket is None
+    assert listing.ranked_ids(listing.public_entries())  # None sorts like 0, no error
+    publication.update_published(artist)
+    assert CatalogEntry.objects.get(artist=artist).completeness_bucket > 0
+
+
 def test_rebuild_keeps_the_published_bucket_after_a_draft_edit():
     from apps.profiles.tests.test_publication import make_ready
 
