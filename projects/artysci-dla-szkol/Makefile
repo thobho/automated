@@ -18,7 +18,7 @@ export DJANGO_EMAIL_BACKEND ?= django.core.mail.backends.smtp.EmailBackend
 export EMAIL_HOST ?= 127.0.0.1
 export EMAIL_PORT ?= $(MAILPIT_SMTP_PORT)
 
-.PHONY: up-lite stop-lite up-full down web media worker seed test lint migrate \
+.PHONY: up-lite stop-lite up-full down web media worker seed test load-test load-test-dev lint migrate \
 	install-units-pirx deploy-pirx rollback-pirx smoke-pirx
 
 up-lite:
@@ -57,7 +57,16 @@ seed: migrate
 	uv run python manage.py seed
 
 test:
-	uv run pytest --cov
+	uv run pytest --cov $(PYTEST_ARGS)
+
+# Catalog load test (US-4.7): the pytest version fills a scratch test database with 10 000 rows;
+# the command version runs against the dev database filled by `catalog_fake_entries`.
+load-test:
+	uv run pytest -q --tb=short -p no:cacheprovider --no-cov apps/catalog/tests/test_load_postgres.py -s
+
+load-test-dev: migrate
+	uv run python manage.py catalog_fake_entries --count 10000
+	uv run python manage.py catalog_load_test
 
 lint:
 	uv run ruff check .

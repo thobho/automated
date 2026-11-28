@@ -12,6 +12,8 @@ typed is ever echoed into the page.
 from dataclasses import dataclass, fields
 from urllib.parse import urlencode
 
+from django.db import connection
+from django.db.models import BooleanField, F, Func
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
@@ -116,16 +118,53 @@ def _row_matches(row, filters: Filters) -> bool:
     return offer_matches(offers, filters.cena_max, filters.czas_max)
 
 
+class OfferFits(Func):
+    """PostgreSQL: some offer in the `offers` JSON fits both limits (`offer_matches`). A JSON
+    `null` price or duration compares as unknown in a jsonpath filter, so it never fits."""
+
+    output_field = BooleanField()
+
+    def __init__(self, price_max: int | None, minutes_max: int | None):
+        # Only whole numbers (`int()`) are written into the path: nothing typed gets in.
+        conditions = []
+        if price_max is not None:
+            conditions.append(f"@.price <= {int(price_max)}")
+        if minutes_max is not None:
+            conditions.append(f"@.duration <= {int(minutes_max)}")
+        path = f"$[*] ? ({' && '.join(conditions)})"
+        super().__init__(
+            F("offers"), template=f"jsonb_path_exists(%(expressions)s, '{path}'::jsonpath)"
+        )
+
+
+def _apply_postgres(entries, filters: Filters):
+    """The same AND of filters in SQL: JSON containment (`@>`, served by the GIN indexes of
+    migration 0006) and a jsonpath test of the offers. Nothing is loaded into Python."""
+    if filters.wojewodztwo:
+        entries = entries.filter(voivodeships__contains=[filters.wojewodztwo])
+    if filters.wiek:
+        entries = entries.filter(age_groups__contains=[filters.wiek])
+    if filters.tematyka:
+        entries = entries.filter(topics__contains=[{"slug": filters.tematyka}])
+    if filters.forma:
+        entries = entries.filter(forms__contains=[{"slug": filters.forma}])
+    if filters.cena_max is not None or filters.czas_max is not None:
+        entries = entries.filter(OfferFits(filters.cena_max, filters.czas_max))
+    return entries
+
+
 def apply(entries, filters: Filters):
-    """Narrow a `CatalogEntry` queryset. The artist type is a column; the lists and offers are
-    JSON (portable across SQLite and PostgreSQL), so they are matched in Python on the already
-    narrowed rows. US-4.7 revisits this if the load test asks for it."""
+    """Narrow a `CatalogEntry` queryset. The artist type is a column. On PostgreSQL the lists and
+    offers are matched in SQL (`_apply_postgres`); on SQLite (the local test fallback, no JSON
+    containment) they are matched in Python on the already narrowed rows."""
     if filters.rodzaj:
         entries = entries.filter(artist_type=filters.rodzaj)
     if not any((filters.wojewodztwo, filters.wiek, filters.tematyka, filters.forma)) and (
         filters.cena_max is None and filters.czas_max is None
     ):
         return entries
+    if connection.vendor == "postgresql":
+        return _apply_postgres(entries, filters)
     rows = entries.values_list("pk", "voivodeships", "age_groups", "topics", "forms", "offers")
     return entries.filter(pk__in=[row[0] for row in rows if _row_matches(row, filters)])
 

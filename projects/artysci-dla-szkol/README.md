@@ -1049,6 +1049,26 @@ What the page and its preview guarantee, and where it is tested:
   defaults to 0; `--delete` removes only the synthetic `fake-*@example.invalid` users and their rows).
 - The badge "zweryfikowany" depends on `listing.is_verified()`, which returns False until US-8.3.
 
+### Catalog performance and the load test (US-4.7, D131)
+
+On PostgreSQL the list filters, counts, orders and paginates in the database: JSON list filters use
+`@>` (GIN `jsonb_path_ops` indexes, migration 0006), price and duration use a `jsonb_path_exists`
+test, `q` is scored in SQL, the daily shuffle is `sha256()` in SQL, and only one page of ids is
+fetched (`LIMIT 24`). SQLite (the local test fallback) keeps the Python path. A test keeps both
+results identical.
+
+Load test: a seeded mix of about 90 URLs (no filter, each single filter, 2-4 filters, `q` with
+inflected and mistyped words, `q` + filters, `strona=200`, empty results), each requested twice.
+It prints count, p50, p95 and max and exits 1 when p95 is not below the threshold, naming the slowest URLs.
+
+- Dev database: `make load-test-dev` (migrates, fills 10 000 rows, runs the test), or by hand:
+  `uv run python manage.py catalog_fake_entries --count 10000` then
+  `uv run python manage.py catalog_load_test [--threshold-ms 1000] [--repeat 2] [--seed 0]`.
+  It refuses outside the dev/test settings (the requests write analytics events).
+- Scratch database (as in CI): `make load-test` (pytest, 10 000 rows; `CATALOG_LOAD_COUNT` changes it).
+- Measured on pirx (PostgreSQL 17 in a container, 10 000 rows, 186 requests): before p50 455 ms,
+  p95 735 ms, max 869 ms; after p50 164 ms, p95 218 ms, max 539 ms.
+
 ### Catalog filters (US-4.2)
 
 A GET form on `/artysci/` (works without JavaScript); the filters live in the URL, so a result link can be
