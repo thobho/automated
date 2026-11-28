@@ -317,9 +317,9 @@ App `apps/trust`, logic in `services.py` (D104). Wordings are drafted by an agen
 - `{% load statements %}{% artist_statement_badges artist %}` lists the counted statements under
   "Oświadczenie artysty" with a note that the service does not check them (D31); on the wizard
   overview now, the public profile (US-3.1) reuses it.
-- Daily job `trust.check_insurance_expiry` (07:00) queues one plain-text reminder
-  (`trust.send_insurance_reminder`, `email` queue, statement id only) per expired OC statement,
-  once (`StatementReminder`). An expired OC stops counting by date even before the job runs.
+- Daily job `trust.check_insurance_expiry` (07:00) hands one plain-text reminder per expired OC
+  statement to the notification outbox (event key `insurance_expired:<statement id>`, see
+  "Notification outbox"), once (`StatementReminder`). An expired OC stops counting by date even before the job runs.
   Run it by hand: `uv run python manage.py shell -c "from apps.trust import services; print(services.queue_insurance_reminders())"`.
 
 ## Institution registration (US-1.2)
@@ -434,6 +434,30 @@ PostgreSQL; there is no Redis. Queues: `default`, `ai`, `media`, `email` (`apps/
   `uv run python manage.py shell -c "from apps.core import jobs, tasks; jobs.enqueue(tasks.ping, token='x')"`.
 - Tests use the in-memory connector (`apps/core/testing.py`) on SQLite and run against real
   PostgreSQL when `DATABASE_URL` is set (`test_jobs_postgres.py`).
+
+## Notification outbox (US-7.5, D132)
+
+Any app sends e-mail through `apps/notifications`, never with `send_mail` directly:
+
+```python
+from apps.notifications.services import queue_email
+from apps.notifications.models import Kind
+
+queue_email("insurance_expired:42", Kind.INSURANCE_EXPIRED, user_or_address, subject, text_body)
+```
+
+- Call it inside the caller's transaction: the job is deferred on commit, so a rollback leaves
+  no record and no e-mail. `event_key` is a stable string per event and unique: a second call
+  with the same key does nothing.
+- Job `notifications.send_email` (queue `email`, record id only) sends through Django's e-mail
+  backend with up to 5 attempts at growing waits (5, 10, 20, 40 s), under a row lock; a record
+  that is already `sent` or `failed` is never sent again. After the 5th failure it is `failed`.
+- Subject and body live in the record only until it is `sent` or `failed`, then they are emptied.
+- Send log: `/django-admin/notifications/outboxemail/` (staff, read-only): recipient, type,
+  status, attempts, times, last error class; filters by type and status, search by address;
+  never the subject or body. Send records have no retention yet (US-8.7).
+- Try it: `uv run python manage.py shell -c "from apps.notifications.services import queue_email; queue_email('try:1', 'new_inquiry', 'test@example.invalid', 'Test', 'Test')"`
+  then `make worker`.
 
 ## AI adapter
 

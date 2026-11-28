@@ -11,7 +11,6 @@ from dataclasses import dataclass
 from datetime import date, datetime
 
 from django.contrib.auth import get_user_model
-from django.core.mail import send_mail
 from django.db import transaction
 from django.db.models import Max
 from django.template.loader import render_to_string
@@ -364,11 +363,11 @@ def expired_insurance_statements(*, now: datetime | None = None) -> list[ArtistS
 
 
 def queue_insurance_reminders(*, now: datetime | None = None) -> int:
-    """Daily job body: queue one reminder e-mail per expired OC statement, once per expiry.
-    Only the statement id goes into the job. Returns how many were queued."""
-    from apps.core import jobs
-
-    from . import tasks  # tasks import this module
+    """Daily job body: hand one reminder e-mail per expired OC statement to the notification
+    outbox, once per expiry (`event_key` = statement id). Returns how many were queued; an
+    inactive account gets nothing."""
+    from apps.notifications import services as notifications
+    from apps.notifications.models import Kind as NotificationKind
 
     now = _now(now)
     queued = 0
@@ -379,33 +378,18 @@ def queue_insurance_reminders(*, now: datetime | None = None) -> int:
             )
             if not created:
                 continue
-            jobs.enqueue(
-                tasks.send_insurance_reminder,
-                idempotency_key=f"trust.oc_reminder.{row.pk}",
-                statement_id=row.pk,
+            user = get_user_model().objects.filter(pk=row.artist.user_id, is_active=True).first()
+            if user is None:
+                continue
+            notifications.queue_email(
+                f"insurance_expired:{row.pk}",
+                NotificationKind.INSURANCE_EXPIRED,
+                user,
+                gettext("Twoje oświadczenie o ubezpieczeniu OC wygasło"),
+                render_to_string(
+                    "trust/email/insurance_expired.txt", {"valid_until": row.valid_until}
+                ),
             )
         queued += 1
         _log("insurance reminder queued", "insurance_reminder_queued", row.artist, row.kind)
     return queued
-
-
-def send_insurance_reminder(statement_id: int) -> bool:
-    """E-mail job body: the plain-text Polish reminder to the artist. False (nothing sent) for
-    a missing statement or an inactive account."""
-    row = (
-        ArtistStatement.objects.select_related("artist")
-        .filter(pk=statement_id, kind=Kind.INSURANCE, withdrawn=False)
-        .first()
-    )
-    if row is None:
-        return False
-    user = get_user_model().objects.filter(pk=row.artist.user_id, is_active=True).first()
-    if user is None:
-        return False
-    body = render_to_string(
-        "trust/email/insurance_expired.txt",
-        {"valid_until": row.valid_until},
-    )
-    send_mail(gettext("Twoje oświadczenie o ubezpieczeniu OC wygasło"), body, None, [user.email])
-    _log("insurance reminder sent", "insurance_reminder_sent", row.artist, row.kind)
-    return True
