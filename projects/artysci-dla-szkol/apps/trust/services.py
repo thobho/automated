@@ -10,10 +10,11 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Max
-from django.template.loader import render_to_string
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext
 
@@ -368,6 +369,7 @@ def queue_insurance_reminders(*, now: datetime | None = None) -> int:
     inactive account gets nothing."""
     from apps.notifications import services as notifications
     from apps.notifications.models import Kind as NotificationKind
+    from apps.notifications.rendering import render_email
 
     now = _now(now)
     queued = 0
@@ -381,14 +383,22 @@ def queue_insurance_reminders(*, now: datetime | None = None) -> int:
             user = get_user_model().objects.filter(pk=row.artist.user_id, is_active=True).first()
             if user is None:
                 continue
+            subject, text, html = render_email(
+                "trust/email/insurance_expired",
+                {
+                    "subject": gettext("Twoje oświadczenie o ubezpieczeniu OC wygasło"),
+                    "cta_url": f"{settings.SITE_URL}{reverse('artists:start')}",
+                    "cta_label": gettext("Przejdź do kreatora profilu"),
+                    "valid_until": row.valid_until,
+                },
+            )
             notifications.queue_email(
                 f"insurance_expired:{row.pk}",
                 NotificationKind.INSURANCE_EXPIRED,
                 user,
-                gettext("Twoje oświadczenie o ubezpieczeniu OC wygasło"),
-                render_to_string(
-                    "trust/email/insurance_expired.txt", {"valid_until": row.valid_until}
-                ),
+                subject,
+                text,
+                html,
             )
         queued += 1
         _log("insurance reminder queued", "insurance_reminder_queued", row.artist, row.kind)

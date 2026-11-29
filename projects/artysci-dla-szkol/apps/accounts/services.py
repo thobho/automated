@@ -26,9 +26,7 @@ from urllib.parse import urlencode
 from django.conf import settings
 from django.contrib import auth
 from django.contrib.auth import get_user_model
-from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
-from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
@@ -36,6 +34,9 @@ from django.utils.translation import gettext
 
 from apps.core import jobs
 from apps.core.logs import pseudonymise_user
+from apps.notifications.models import Kind, OutboxEmail
+from apps.notifications.rendering import render_email
+from apps.notifications.services import queue_email
 
 from . import signals, throttling
 from .managers import normalize_email_address
@@ -195,14 +196,22 @@ def send_login_email(user_id: int, link_base: str, next_path: str = "", *, now=N
     user = get_user_model().objects.filter(pk=user_id, is_active=True).first()
     if user is None:
         return False
-    _, token, code = create_challenge(user, now=now)
-    minutes = settings.LOGIN_CHALLENGE_TTL // 60
-    body = render_to_string(
-        "accounts/email/login.txt",
-        {"link": login_link(link_base, token, next_path), "code": code, "minutes": minutes},
-    )
-    send_mail(gettext("Logowanie do serwisu Artyści dla szkół"), body, None, [user.email])
-    _log("login e-mail sent", "login_email_sent", user)
+    # One transaction: if rendering or queueing fails, the challenge is rolled back with it and
+    # a retried job starts clean. The event key is the challenge, so one challenge = one e-mail.
+    with transaction.atomic():
+        challenge, token, code = create_challenge(user, now=now)
+        subject, text, html = render_email(
+            "accounts/email/login",
+            {
+                "subject": gettext("Logowanie do serwisu Artyści dla szkół"),
+                "cta_url": login_link(link_base, token, next_path),
+                "cta_label": gettext("Zaloguj się"),
+                "code": code,
+                "minutes": settings.LOGIN_CHALLENGE_TTL // 60,
+            },
+        )
+        queue_email(f"login:{challenge.pk}", Kind.LOGIN_CODE, user, subject, text, html)
+    _log("login e-mail queued", "login_email_sent", user)
     return True
 
 
@@ -384,7 +393,12 @@ def request_email_change(user, new_email: str, client_ip: str, *, link_base: str
         )
     if taken:
         _log("e-mail change refused, address in use", "email_change_refused", user)
-        jobs.enqueue(tasks.send_email_change_notice, user_id=user.pk)
+        jobs.enqueue(
+            tasks.send_email_change_notice,
+            user_id=user.pk,
+            change_id=change.pk,
+            link_base=link_base,
+        )
         return True
     _log("e-mail change requested", "email_change_requested", user)
     jobs.enqueue(tasks.send_email_change_email, change_id=change.pk, link_base=link_base)
@@ -397,9 +411,19 @@ def email_change_link(link_base: str, token: str) -> str:
     return f"{link_base.rstrip('/')}{path}?{urlencode({'t': token})}"
 
 
-def _send_change_notice(user) -> None:
-    body = render_to_string("accounts/email/email_change_notice.txt", {})
-    send_mail(gettext("Prośba o zmianę adresu e-mail"), body, None, [user.email])
+def _queue_change_notice(user, change_id: int, link_base: str) -> None:
+    """Notice to the current address; its button leads to the account settings."""
+    subject, text, html = render_email(
+        "accounts/email/email_change_notice",
+        {
+            "subject": gettext("Prośba o zmianę adresu e-mail"),
+            "cta_url": f"{link_base.rstrip('/')}{reverse('accounts:settings')}",
+            "cta_label": gettext("Przejdź do ustawień konta"),
+        },
+    )
+    queue_email(
+        f"email_change_notice:{change_id}", Kind.EMAIL_CHANGE_NOTICE, user, subject, text, html
+    )
 
 
 def send_email_change_email(change_id: int, link_base: str, *, now=None) -> bool:
@@ -416,38 +440,45 @@ def send_email_change_email(change_id: int, link_base: str, *, now=None) -> bool
         return False
     if get_user_model().objects.filter(email=change.new_email).exists():
         return False  # in use (also taken since the request): nothing goes to that address
+    if OutboxEmail.objects.filter(event_key=f"email_change:{change.pk}").exists():
+        return False  # a repeated job: the e-mail exists, and a new token would invalidate it
     token = secrets.token_urlsafe(32)
     code = f"{secrets.randbelow(10**CODE_DIGITS):0{CODE_DIGITS}d}"
     salt = secrets.token_hex(16)
-    updated = EmailChangeRequest.objects.filter(pk=change.pk, consumed_at__isnull=True).update(
-        token_hash=_token_hash(token),
-        code_salt=salt,
-        code_hash=_change_code_hash(salt, code),
-        expires_at=now + timedelta(seconds=settings.LOGIN_CHALLENGE_TTL),
-    )
-    if not updated:  # replaced while this job ran
-        return False
-    body = render_to_string(
-        "accounts/email/email_change.txt",
-        {
-            "link": email_change_link(link_base, token),
-            "code": code,
-            "minutes": settings.LOGIN_CHALLENGE_TTL // 60,
-        },
-    )
-    send_mail(gettext("Potwierdź nowy adres e-mail"), body, None, [change.new_email])
-    _send_change_notice(change.user)
-    _log("e-mail change e-mails sent", "email_change_email_sent", change.user)
+    with transaction.atomic():  # a failure after the update rolls the new token back too
+        updated = EmailChangeRequest.objects.filter(pk=change.pk, consumed_at__isnull=True).update(
+            token_hash=_token_hash(token),
+            code_salt=salt,
+            code_hash=_change_code_hash(salt, code),
+            expires_at=now + timedelta(seconds=settings.LOGIN_CHALLENGE_TTL),
+        )
+        if not updated:  # replaced while this job ran
+            return False
+        subject, text, html = render_email(
+            "accounts/email/email_change",
+            {
+                "subject": gettext("Potwierdź nowy adres e-mail"),
+                "cta_url": email_change_link(link_base, token),
+                "cta_label": gettext("Potwierdź adres e-mail"),
+                "code": code,
+                "minutes": settings.LOGIN_CHALLENGE_TTL // 60,
+            },
+        )
+        queue_email(
+            f"email_change:{change.pk}", Kind.EMAIL_CHANGE, change.new_email, subject, text, html
+        )
+        _queue_change_notice(change.user, change.pk, link_base)
+    _log("e-mail change e-mails queued", "email_change_email_sent", change.user)
     return True
 
 
-def send_email_change_notice(user_id: int) -> bool:
+def send_email_change_notice(user_id: int, change_id: int, link_base: str) -> bool:
     """Job body: only the notice to the current address (the new one was in use)."""
     user = get_user_model().objects.filter(pk=user_id, is_active=True).first()
     if user is None:
         return False
-    _send_change_notice(user)
-    _log("e-mail change notice sent", "email_change_notice_sent", user)
+    _queue_change_notice(user, change_id, link_base)
+    _log("e-mail change notice queued", "email_change_notice_sent", user)
     return True
 
 
