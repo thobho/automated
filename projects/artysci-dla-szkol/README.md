@@ -1216,3 +1216,27 @@ is used; `rebuild_catalog` (every deploy) keeps the stored value, so draft edits
 `apps/catalog/ordering.py` and `listing.ranked_ids()`. Rows that existed before migration 0005 start
 with no bucket (NULL, sorted like 0); the first `rebuild_catalog` fills it for every artist whose
 draft equals the published page, the rest get it at their next "Opublikuj zmiany".
+
+## Inquiry form and drafts (US-5.1, D135)
+
+App `apps/inquiries`, logic in `services.py`. `/zapytania/nowe/<slug artysty>/` is the form for a
+published artist (other slugs: 404; artists and staff: the 403 page). Fields: date (specific, range
+or "elastycznie"), approximate hour, place (prefilled with the institution), number of children
+(1-1000), age group, classes, an offer from the artist's published page, budget in PLN and notes.
+`rule_errors()` holds the rules (no past date in Europe/Warsaw, range end not before start, offer
+belongs to the artist and is published).
+
+- A confirmed institution member gets a stored draft (`Inquiry` with status `draft` and one
+  `InquiryRecipient`) and the summary `/zapytania/<id>/` ("Wyślij" disabled until US-5.2). Members
+  of other institutions get 404 for that URL.
+- A member whose e-mail is not confirmed also gets the stored draft, then goes to the login page
+  with `next=/zapytania/<id>/`. The summary sends an unconfirmed member to log in first; the
+  e-mailed link confirms the address and opens the draft, also in another browser (the phone's
+  mail app).
+- An anonymous visitor keeps the values in their session only (`inquiry_drafts`, ignored after
+  `STASH_TTL` = 2 h so a shared computer does not prefill the form for the next person) and is sent
+  to the login page with `next` pointing back; the e-mailed link keeps `next`, and after the login
+  the form opens with every value. Nothing personal is stored in the database tables of the app
+  before login. Registration (`/rejestracja/placowka/?next=...`) keeps `next` the same way.
+- A field with an error has `aria-invalid="true"` and `aria-describedby` pointing at its message.
+- Browser test: `tests/e2e/test_inquiry_form.py`.

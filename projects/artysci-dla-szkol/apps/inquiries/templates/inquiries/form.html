@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Zapytanie do artysty" %} – {% translate "Artyści dla szkół" %}{% endblock %}
+
+{% block content %}
+  <h1>{% translate "Zapytanie do artysty" %}: {{ artist.name }}</h1>
+  <p>{% translate "Opisz swoją potrzebę. Dane kontaktowe artysty zobaczysz dopiero po wysłaniu zapytania i jego akceptacji." %}</p>
+  {% if anonymous %}
+    <p id="login-note">{% translate "Wypełnij formularz, a potem zaloguj się lub załóż konto placówki. Wpisane dane zachowamy w tej przeglądarce." %}</p>
+  {% elif unconfirmed %}
+    <p id="login-note">{% translate "Szkic zapiszemy na koncie placówki. Otworzysz go po potwierdzeniu adresu e-mail linkiem z wiadomości, także na innym urządzeniu." %}</p>
+  {% endif %}
+  {% if form.errors %}
+    <p id="form-error" role="alert">{% translate "Popraw zaznaczone pola i spróbuj ponownie." %}</p>
+  {% endif %}
+  <form method="post" action="{% url 'inquiries:new' artist.slug %}" novalidate>
+    {% csrf_token %}
+    <fieldset>
+      <legend>{{ form.date_kind.label }}</legend>
+      {{ form.date_kind }}
+      {% if form.date_kind.errors %}<p id="date_kind-error" role="alert">{{ form.date_kind.errors.0 }}</p>{% endif %}
+    </fieldset>
+    {% for field in form %}
+      {% if field.name != "date_kind" %}
+        <p>
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.name == "date_from" %}<span id="date-hint">{% translate "Dla terminu elastycznego zostaw daty puste." %}</span>{% endif %}
+        </p>
+        {% if field.errors %}<p id="{{ field.name }}-error" role="alert">{{ field.errors.0 }}</p>{% endif %}
+      {% endif %}
+    {% endfor %}
+    <button type="submit">
+      {% if anonymous or unconfirmed %}{% translate "Zapisz i przejdź do logowania" %}{% else %}{% translate "Zapisz szkic" %}{% endif %}
+    </button>
+  </form>
+  {% if anonymous %}
+    <p>{% translate "Nie masz konta?" %} <a href="{{ register_url }}?next={{ here|urlencode:'' }}">{% translate "Załóż konto placówki" %}</a></p>
+  {% endif %}
+{% endblock %}

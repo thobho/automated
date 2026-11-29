@@ -11,6 +11,7 @@
   {% endif %}
   <form method="post" action="{% url 'institutions:register' %}" novalidate>
     {% csrf_token %}
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
     <p>
       <label for="id_name">{% translate "Nazwa placówki" %}</label>
       {# Typing 3+ characters asks the server for RSPO suggestions (HTMX, GET, public data). #}
