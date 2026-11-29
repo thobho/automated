@@ -13,6 +13,7 @@ from apps.accounts.tests.conftest import IP, run_worker
 from apps.analytics.models import Event
 from apps.artists.models import Artist
 from apps.core.logs import JsonFormatter
+from apps.core.testing import deliver_outbox
 from apps.trust import services as trust
 from apps.trust.models import LegalAcceptance
 
@@ -45,6 +46,7 @@ def _send_queued_email(queue) -> tuple[str, str]:
     (job,) = jobs_for(queue)
     queue.jobs.clear()
     accounts.send_login_email(**job["args"])
+    deliver_outbox()
     body = mail.outbox[-1].body
     link = re.search(r"https?://[^/\s]+(/\S+)", body).group(1)
     code = re.search(r"^(\d{6})$", body, re.M).group(1)
@@ -220,6 +222,7 @@ def test_existing_address_gets_the_same_answer_and_a_login_email(web, documents,
     assert jobs[existing.pk]["next_path"] == ""  # a normal login link
     queue.jobs.clear()
     accounts.send_login_email(**{**jobs[existing.pk]})
+    deliver_outbox()
     assert mail.outbox[-1].to == [EXISTING_EMAIL]
 
 

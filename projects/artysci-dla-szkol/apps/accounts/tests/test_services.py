@@ -5,6 +5,7 @@ from django.core import mail
 
 from apps.accounts import services, throttling
 from apps.accounts.models import LoginChallenge
+from apps.core.testing import deliver_outbox
 
 from .conftest import EMAIL, INACTIVE_EMAIL, IP, LINK_BASE, UNKNOWN_EMAIL, login_jobs, run_worker
 
@@ -69,6 +70,8 @@ def test_limits_count_unknown_addresses_too(queue, clock, db):
 
 def test_send_login_email_contains_link_and_code(user, clock):
     assert services.send_login_email(user.pk, LINK_BASE) is True
+    assert mail.outbox == []  # queued in the outbox, sent by its own job
+    deliver_outbox()
     (message,) = mail.outbox
     assert message.to == [EMAIL]
     assert message.subject == "Logowanie do serwisu Artyści dla szkół"
@@ -76,6 +79,10 @@ def test_send_login_email_contains_link_and_code(user, clock):
     code = re.search(r"^(\d{6})$", message.body, re.M)
     assert link and code
     assert "15 minut" in message.body
+    # The HTML alternative carries the same single link and the same code.
+    ((html, mimetype),) = message.alternatives
+    assert mimetype == "text/html" and code.group(1) in html
+    assert html.count(link.group(0).replace("&", "&amp;")) == 1
     # Only hashes are stored.
     challenge = LoginChallenge.objects.get()
     assert link.group(1) not in (challenge.token_hash, challenge.code_hash)

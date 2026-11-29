@@ -269,6 +269,8 @@ def test_admin_logs_in_with_the_normal_email_flow(legal_documents, queue, clock)
 
     from django.core import mail
 
+    from apps.core.testing import deliver_outbox
+
     from .conftest import login_jobs
 
     call_command("create_admin", "admin@example.invalid")
@@ -277,6 +279,7 @@ def test_admin_logs_in_with_the_normal_email_flow(legal_documents, queue, clock)
     (job,) = login_jobs(queue)
     assert response.status_code == 200
     services.send_login_email(**job["args"])
+    deliver_outbox()
     code = re.search(r"^(\d{6})$", mail.outbox[-1].body, re.M).group(1)
     client.post("/logowanie/kod/", {"email": "admin@example.invalid", "code": code})
     user = client.get("/").wsgi_request.user

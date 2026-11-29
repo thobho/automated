@@ -443,8 +443,27 @@ Any app sends e-mail through `apps/notifications`, never with `send_mail` direct
 from apps.notifications.services import queue_email
 from apps.notifications.models import Kind
 
-queue_email("insurance_expired:42", Kind.INSURANCE_EXPIRED, user_or_address, subject, text_body)
+queue_email(
+    "insurance_expired:42", Kind.INSURANCE_EXPIRED, user_or_address, subject, text_body, html_body
+)
 ```
+
+### Adding an e-mail (US-7.2, D133)
+
+Every e-mail uses the shared Polish layout in `apps/notifications/templates/notifications/email/`
+(`base.html`, `base.txt`): greeting, body, **one** main button, footer with the reason.
+
+1. Create `<app>/templates/<app>/email/<name>.html` and `<name>.txt`, both extending the two base
+   templates and filling `{% block body %}` and `{% block reason %}`. No images, web fonts,
+   tracking pixels or other links; inline styles are allowed only in e-mail templates.
+2. Render with `subject, text, html = render_email("<app>/email/<name>", {"subject": ..., "cta_url": ..., "cta_label": ..., **your_context})`
+   (`apps.notifications.rendering`). `cta_url` must be an absolute link to the service; without it (or
+   the label or subject) `EmailRenderError` is raised and nothing is queued.
+3. Hand the three strings to `queue_email(event_key, kind, recipient, subject, text, html)` with a
+   stable `event_key` (for example `login:<challenge id>`), inside the caller's transaction.
+4. No data about children in any e-mail; inquiry and notice e-mails link to the service instead of
+   quoting text, except a thread preview made with `preview(text)` (at most 200 characters).
+5. Tests: in a non-transactional test call `apps.core.testing.deliver_outbox()` to send what was queued.
 
 - Call it inside the caller's transaction: the job is deferred on commit, so a rollback leaves
   no record and no e-mail. `event_key` is a stable string per event and unique: a second call
@@ -452,7 +471,7 @@ queue_email("insurance_expired:42", Kind.INSURANCE_EXPIRED, user_or_address, sub
 - Job `notifications.send_email` (queue `email`, record id only) sends through Django's e-mail
   backend with up to 5 attempts at growing waits (5, 10, 20, 40 s), under a row lock; a record
   that is already `sent` or `failed` is never sent again. After the 5th failure it is `failed`.
-- Subject and body live in the record only until it is `sent` or `failed`, then they are emptied.
+- Subject, text and HTML body live in the record only until it is `sent` or `failed`, then they are emptied.
 - Send log: `/django-admin/notifications/outboxemail/` (staff, read-only): recipient, type,
   status, attempts, times, last error class; filters by type and status, search by address;
   never the subject or body. Send records have no retention yet (US-8.7).

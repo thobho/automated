@@ -36,7 +36,7 @@ def queue_one(key="evt:1", **kwargs):
 def fail_backend(monkeypatch, times):
     """Make the e-mail backend raise `times` times, then work."""
     state = {"calls": 0}
-    real = services.send_mail
+    real = services._send
 
     def flaky(*args, **kwargs):
         state["calls"] += 1
@@ -44,7 +44,7 @@ def fail_backend(monkeypatch, times):
             raise ConnectionRefusedError(f"cannot reach server for {ADDRESS}")
         return real(*args, **kwargs)
 
-    monkeypatch.setattr(services, "send_mail", flaky)
+    monkeypatch.setattr(services, "_send", flaky)
     return state
 
 

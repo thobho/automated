@@ -30,7 +30,7 @@ def run_due():
 
 def test_two_failures_then_success_with_growing_waits(monkeypatch):
     calls = []
-    real = services.send_mail
+    real = services._send
 
     def flaky(*args, **kwargs):
         calls.append(1)
@@ -38,7 +38,7 @@ def test_two_failures_then_success_with_growing_waits(monkeypatch):
             raise ConnectionRefusedError("down")
         return real(*args, **kwargs)
 
-    monkeypatch.setattr(services, "send_mail", flaky)
+    monkeypatch.setattr(services, "_send", flaky)
     entry = services.queue_email("pg:retry", Kind.NEW_INQUIRY, ADDRESS, "Temat", "Treść")
     waits = []
     for attempt in (1, 2):
@@ -59,7 +59,7 @@ def test_always_failing_ends_failed_after_five_attempts(monkeypatch):
     def broken(*args, **kwargs):
         raise TimeoutError("down")
 
-    monkeypatch.setattr(services, "send_mail", broken)
+    monkeypatch.setattr(services, "_send", broken)
     entry = services.queue_email("pg:fail", Kind.NEW_INQUIRY, ADDRESS, "Temat", "Treść")
     for _ in range(7):  # two more runs than needed: nothing may be scheduled after attempt 5
         run_due()

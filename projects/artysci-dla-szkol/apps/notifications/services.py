@@ -1,12 +1,13 @@
 """Notification outbox: any app hands an e-mail over with `queue_email`; a background job sends it.
 
-Content handling (D132): subject and body sit in the outbox row only until the row is `sent` or
-`failed`, then they are emptied. Logs carry ids, kinds and error classes, never addresses or text.
+Content handling (D132): subject, text and HTML body sit in the outbox row only until the row is
+`sent` or `failed`, then they are emptied. Logs carry ids, kinds and error classes, never
+addresses or text.
 """
 
 import logging
 
-from django.core.mail import send_mail
+from django.core.mail import EmailMultiAlternatives
 from django.db import transaction
 from django.utils import timezone
 
@@ -21,10 +22,18 @@ class SendFailed(Exception):
     """The e-mail backend failed; the message is the original exception's class name."""
 
 
-def queue_email(event_key: str, kind: str, user_or_address, subject: str, text_body: str):
+def queue_email(
+    event_key: str,
+    kind: str,
+    user_or_address,
+    subject: str,
+    text_body: str,
+    html_body: str = "",
+):
     """Record one e-mail for the event and send it in the background after the caller commits.
 
-    `user_or_address` is a user (its current address is used) or an address string. A second call
+    `user_or_address` is a user (its current address is used) or an address string. The optional
+    `html_body` is sent as the HTML alternative and held and cleared like the text. A second call
     with the same `event_key` creates and sends nothing. Returns the new record, or None when the
     event already has one.
     """
@@ -40,6 +49,7 @@ def queue_email(event_key: str, kind: str, user_or_address, subject: str, text_b
             "address": address,
             "subject": subject,
             "body": text_body,
+            "html_body": html_body,
         },
     )
     if not created:
@@ -62,6 +72,15 @@ def queue_email(event_key: str, kind: str, user_or_address, subject: str, text_b
 def _clear_content(entry: OutboxEmail) -> None:
     entry.subject = ""
     entry.body = ""
+    entry.html_body = ""
+
+
+def _send(entry: OutboxEmail) -> None:
+    """Text first, the HTML as an alternative when there is one (D26, D91: Django's backend)."""
+    message = EmailMultiAlternatives(entry.subject, entry.body, None, [entry.address])
+    if entry.html_body:
+        message.attach_alternative(entry.html_body, "text/html")
+    message.send()
 
 
 def send_queued(outbox_id: int) -> bool:
@@ -80,7 +99,7 @@ def send_queued(outbox_id: int) -> bool:
         entry.attempts += 1
         entry.last_attempt_at = now
         try:
-            send_mail(entry.subject, entry.body, None, [entry.address])
+            _send(entry)
         except Exception as exc:  # noqa: BLE001 - any backend failure is retried
             error = exc
             entry.last_error_class = type(exc).__name__
