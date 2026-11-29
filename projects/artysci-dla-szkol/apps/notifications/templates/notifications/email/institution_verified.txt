@@ -1,0 +1,1 @@
+{% extends "notifications/email/base.txt" %}{% load i18n %}{% block body %}{% translate "Twoja placówka została zweryfikowana w serwisie Artyści dla szkół. Możesz teraz wysyłać zapytania do artystów." %}{% endblock %}{% block reason %}{% translate "Dostajesz tę wiadomość, bo należysz do placówki, która została zweryfikowana. Wysyłamy ją jeden raz." %}{% endblock %}

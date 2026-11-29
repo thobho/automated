@@ -47,8 +47,14 @@ User files are served from a separate origin (D62, built in T06). Baseline set u
 | Disputed or altered legal consent | `apps/trust`: immutable versioned documents, acceptance rows with version + time (PROTECT), consent only to the versions the page showed, re-acceptance gate after material changes |
 | Disputed or altered artist statements (US-8.2) | `apps/trust`: append-only `ArtistStatement` rows (model and queryset refuse edits and deletes; withdrawal is a row) with the wording version and an aware time; statements only on the version the page showed (`StaleWording`); artist-only view; shown as "Oświadczenie artysty", never as a check by the service (D31) |
 | Runaway AI cost (bug, loop, abuse) | per-call and daily caps checked before sending (`AICapExceeded`), `AI_KILL_SWITCH`, low-limit key |
+| Duplicate, lost or leaking e-mail (US-7.5, US-7.2, D132, D133) | every notification is declared in the catalog `apps/notifications/catalog.py` (D134: 17 types plus 3 system messages; only `email` and `in_app` channels, anything else fails at load) and sent through `notify`, which refuses a kind outside the catalog before anything is queued; login, e-mail change and insurance e-mails all go through the outbox (keys `login:<challenge>`, `email_change:<request>`, `email_change_notice:<request>`; the login challenge and its e-mail are created in one transaction, a repeated e-mail-change job does not rotate the token); one shared layout (`render_email`) with exactly one main link equal to `cta_url`, no remote assets or tracking, no data about children, an HTML body held and cleared like the text; `apps/notifications` outbox: one row per `event_key` (unique), enqueued on commit, sent under a row lock and never again once `sent` or `failed`; 5 attempts with growing waits; the job carries only the record id; subject and body are emptied when the record is `sent` or `failed`; the backend error is replaced by a new exception holding only its class name (SMTP errors can quote addresses); logs carry ids, type and error class, no address or text; the admin send log is read-only, staff-only and shows no subject or body |
 | Untraceable or silently changed generator (US-11.1, D13, D14) | `apps/quality`: every component version is hashed and checked against the checked-in `components.json` (test fails on a change without a version bump); append-only `Generation` and `GeneratorComponentVersion` rows (model and queryset refuse edits and deletes once finished); the input is kept only as a SHA-256 fingerprint (D107), never a copy of the materials; no prompt or reply text in `AICall`, `Generation` or `generation_show`; admin read-only and staff-only |
+| Test artists or real people's data in production through the generator test set (US-11.2, D12, D57, D118) | `apps/quality/testset.py`: `QUALITY_LAB_ENABLED` is off by default and on only in the dev, test and pirx settings; with it off `testset_check`, `testset_load` and `load_package` refuse before any row is created (tests for both commands and for prod, pirx, dev and test settings); packages are `synthetic` only: `origin: consented` is refused because the service has no consent record for the test set; `check_package` fails a package whose text changes under the project scrubber (e-mail, phone, account, PESEL) or holds a URL host other than `example.invalid` and YouTube/Vimeo; no network at load (link titles come from the package); photos are drawn at load time, no binary files in git |
+| Leaked key, prompt text or unreviewed real data through the automatic evaluation, or a review that hides its own failure (US-11.3A, D13, D59, D63, D120) | `apps/quality/evaluation.py`, `reviewer.py`: `evaluate_testset` refuses with `QUALITY_LAB_ENABLED` off (no AI call) and for `consented` packages; all AI calls go through `apps/profiles/ai` (kill switch, per-call and daily caps; a cap stops the run as `niekompletny`, no further call); the reviewer gets only the source input and the profile without `claims_audit` (tested), its reply is schema-checked and a bad reply gives `brak oceny` with the reason, never an invented score; stored reasons and the JSON report hold no prompt, instruction or reply text; `--key-file` is read like in `ai_smoke` and never printed or written (tested); runs and package rows are append-only and the admin is read-only and staff-only |
+| A generator error fixed without a lasting check, or real people's data in regression cases (US-11.7, D12, D13, D57) | `apps/quality/catalog.py`: every catalog entry names a validator rule or an instruction anchor and at least one case; `error_catalog_check` and a pytest test fail on an unknown rule, a missing anchor, a fixture the validator does not flag, a missing case or an expectation the package lacks; cases may use only `origin: synthetic` packages; the catalog, its schema and the fixtures are a hashed component (a change needs a version bump, human-approved PR); no network, no AI call |
 | Invented facts, foreign photos or links, and promises in a generated profile (US-2.5B, D113) | `apps/profiles/validator.py`: deterministic hard rules (numbers and prices only from the artist's sources, testimonials verbatim, photo, video and offer ids only of the artist's ready materials, YouTube/Vimeo links only the artist's own, no process language or promises, fact and length limits); no AI in the validator; a hard finding leaves the run at `do przeglądu`, never `gotowa`; findings hold a path, a message and a value cut to 120 characters |
+| Contact reveal after sending (US-5.2, D9, D19, D136) | `apps/inquiries`: an artist's contact (account e-mail) is rendered in one place, `/zapytania/<id>/wyslane/`, via `services.contacts_of`, and only for an inquiry that is not a draft and belongs to the viewer's institution (`sent_for`; other institutions, artists, visitors and drafts get 404 or the login redirect); catalog, public page, form and e-mails never carry it (tested before and after sending); `/zapytania/<id>/otrzymane/` shows an inquiry only to its recipient artists; `services.send` is one locked transaction (repeat = no second e-mail or event, keys `new_inquiry:<recipient id>`), re-checks 1–3 artists, publication and date, and refuses the whole send otherwise; the server caps the catalog choice (URL values are escaped and limited to 3); the e-mail holds no notes or data about children; the `inquiry_sent` event holds ids and a count only; pages are `never_cache`; spam limits come with US-5.9 |
+| Personal data in an inquiry draft, and artist contact data (US-5.1, D9, D19, D135) | `apps/inquiries`: the form (`/zapytania/nowe/<slug>/`) opens only for a published artist (`Artist.objects.published()`, else 404) and only for anonymous visitors and institution members (artists and staff get the 403 page); an anonymous visitor's values (place, children, notes) live only in their own session (`inquiry_drafts`, per artist slug, ignored after 2 h so a shared computer does not hand them to the next person who logs in) and no `Inquiry` row exists before an institution member submits; a member whose e-mail is not confirmed gets the draft row (owned by their institution) but its summary only opens after the e-mailed login link confirms the address (`next` = the draft's local path); a draft is readable only by members of the owning institution (other institutions get 404); the form and the summary hold no artist e-mail or phone (tested); the `next` that brings the visitor back is accepted only as a local path (`url_has_allowed_host_and_scheme`) in the login and registration views; limits and spam rules for sending come with US-5.9 |
 | Unchecked generated content shown or published, or a repair loop that runs away (US-2.5C, D114) | `apps/profiles/repair.py`: at most 2 repair rounds, every call through `apps/profiles/ai` (per-call and daily caps, kill switch), the repair prompt holds rule, path and message plus the already-scrubbed input, never the offending value; a cap, an invalid reply or a provider error stops the loop and the run goes to `do przeglądu`, never `gotowa`; the artist panel shows only „Profil czeka na przegląd”; closing a review is staff-only (admin permission `quality.view_reviewqueue`), needs a note, and writes an append-only `GenerationReview` audit row (staff user, time, decision) |
 | Another artist's missing items shown, or generator text injected into the list (US-2.7) | `apps/profiles/completeness.py`: no id in the URL, `role_required("artist")`, the list is computed only from the signed-in artist's own data; a held (`do przeglądu`) run's gaps are never read; an unknown gap shows the generator's text cut to 200 characters, auto-escaped, with no link |
 | Unwanted or unsafe input to the profile generator (US-2.5A, D59) | `apps/profiles/inputs.py`: only `ready` materials and only with a current „Prawa do materiałów” statement; ids, flags and scrubbed text, never file bytes, names, keys or URLs; the AI is called only through `apps/profiles/ai` (cost cap, kill switch); a reply is accepted only if it matches the JSON Schema, and failure reasons hold JSON paths, never reply text; the status views carry no id, are artist-only and show the artist's own latest run |
@@ -275,6 +281,27 @@ User files are served from a separate origin (D62, built in T06). Baseline set u
 Remediation time frames for vulnerable dependencies (ASVS 15.1.1): critical 7 days, high 30
 days, others with the next regular update; dependencies are reviewed at least monthly.
 
+## Private preview links (US-3.7, D121)
+
+`/podglad/<token>/` opens the artist's current page without login, so the token is the only
+secret. It is 32 random bytes from `secrets` (43 URL-safe characters), shown once in the answer
+to the POST that creates it (no session, no redirect URL, `Cache-Control: no-store`) and stored
+only as SHA-256 (`PreviewLink.token_hash`, unique index; a 256-bit random value needs no slow
+hash). Valid 7 days, at most 3 active per artist, revocable at once; it stops working when the
+page is withdrawn or the account deactivated or deleted, and a token only ever maps to its own
+artist. Unknown, expired, revoked and malformed tokens get the site's own 404 page (same body
+and headers). Wrong tokens count per client IP in `accounts.throttling` (`preview_ip`,
+`PREVIEW_LIMIT_PER_IP`/`PREVIEW_LIMIT_WINDOW`, default 20 per 15 minutes); at the limit the IP
+gets 429 and one `preview_rate_limited` log line without token or path. The token never reaches
+logs or analytics: `core.logs.redact()` turns `/podglad/<anything>` into `/podglad/[token]`
+(access log and `django.request` lines), and visit counting skips `/podglad/`. The page sends
+`noindex` (meta and `X-Robots-Tag: noindex, nofollow`), `Cache-Control: no-store` and
+`Referrer-Policy: no-referrer`, has no owner controls, shows photos and videos only with a
+current rights statement and replaces any e-mail or phone with "[ukryte]" (D9). Behind a
+reverse proxy all visitors share one REMOTE_ADDR bucket (as for the login limits, D91).
+Creating and revoking are POST-only, CSRF-protected and owner-only (the artist is the logged-in
+user; a foreign link id is simply not found).
+
 ## Artist statements (US-8.2, D104)
 
 Statements (child protection, rights to materials, image consents, billing form, OC with its
@@ -360,7 +387,7 @@ Status: **done**, **partial** (what is missing), **planned** (task), **n/a** (fe
 | 12.2.1 | TLS for all external connections | partial (app redirects + HSTS; proxy at deployment, D91) |
 | 12.2.2 | Publicly trusted certificates | planned (deployment, D91) |
 | 13.4.1 | No `.git` in the deployment | done (`.dockerignore`) |
-| 14.2.1 | No sensitive data in URLs | partial (query strings never logged; the login link token is the one allowed exception, see "E-mail login") |
+| 14.2.1 | No sensitive data in URLs | partial (query strings never logged; the login link token is one allowed exception, see "E-mail login"; the preview link token in the path is the other, redacted in logs and kept out of analytics, see "Private preview links") |
 | 14.3.1 | Client storage cleared on logout | done (T12: `Clear-Site-Data: "cookies", "storage"`) |
 | 15.1.1 | Remediation time frames documented | done (above) |
 | 15.2.1 | Components within those time frames | planned (dependency audit in CI) |
@@ -390,6 +417,30 @@ Status: **done**, **partial** (what is missing), **planned** (task), **n/a** (fe
 | 16.3.2 | Failed authorisation attempts logged | done (T15: one `permission denied` line per 403 from a permission check) |
 | 16.4.1 | Log injection prevented | done (JSON encoding) |
 | 16.5.1 | Generic error messages | done (`DEBUG = False` in prod) |
+| 8.2.1 (public profile exposure) | Only published pages are reachable; no contact data leaks | done (T39 adds: the search tags and JSON-LD come from the snapshot only and carry no e-mail, phone or address; JSON-LD escapes `<`, `>`, `&` so no `</script>` breakout, meta attributes are autoescaped, the `application/ld+json` block needs no CSP change; `/sitemap.xml` lists `published()` pages only and is revalidated on every request; `/robots.txt` disallows `/panel/`, `/admin/`, `/django-admin/`, `/artysta/`; the preview keeps `noindex` + `X-Robots-Tag`; `SITE_URL` is required in hosted settings so no localhost URL is published) (T36: `/artysci/<slug>/` serves the snapshot of `Artist.objects.published()`; draft, withdrawn and unknown slugs give one identical 404; the snapshot holds everything shown, nothing is read live, so nothing new goes public without a click; photos, videos and links only while the artist's "Prawa do materiałów" statement counts; publication is refused while a name, city, text, offer or photo alt text has an e-mail or phone; slug, state and dates are read-only in the Django admin; no upload file names, no inquiry data; deactivated accounts have no public page; publish/update/withdraw are POST-only, CSRF-protected, owner-only; `Cache-Control: no-cache` so a withdrawal is immediate; analytics events carry ids only) |
+| 8.2.1 (catalog dictionaries) | Only staff with the change permission edit or merge the dictionaries | done (T50: `/django-admin/` staff only, merge action needs the change permission and is a POST with CSRF; anonymous, artist and institution users get the login page or 403; an entry with assignments cannot be deleted, merge is one transaction within one kind; artists can only pick active entries of the right kind, checked again in the service; names are autoescaped) |
+
+## Public catalog (US-4.1, D123)
+
+The catalog `/artysci/` is public by design (D15). Data comes only from the publication snapshot
+(`CatalogEntry`), is filtered by `Artist.objects.published()` on every request (draft, withdrawn and
+deactivated accounts never appear), and carries no e-mail or phone (D9); tests assert no `mailto:`,
+`tel:`, `@`, inline script or style. Photos are short-lived signed links shown only while the artist
+confirms the rights (D4, D7). The `?strona` parameter is validated as ASCII digits (max 9) before use.
+
+Filters (US-4.2, D127): every URL parameter is checked against a closed list (voivodeships, artist
+types, age groups, active dictionary entries) or parsed as ASCII digits (max 6, at least 1); anything else
+is dropped, never echoed and never an error, so there is no reflected input. Filter matching runs on the
+read model in code (no raw SQL, no user text in queries). The analytics events carry only these checked
+values and numbers (no IP, user id or e-mail; the actor is empty). `/ogloszenia/nowe/` is a public GET-only
+placeholder that reads no data.
+
+Text search (US-4.3, D129): `q` is free text, so it is the one reflected input of the catalog. It is cut to
+100 characters, reduced to `[a-z0-9]` words (at most 8) before it reaches the database (ORM `contains`
+lookups, no raw SQL, so no injection and no LIKE wildcard), and shown back only through Django autoescaping
+(a test posts `<script>`). Because it may hold personal data it is never logged (the access log records the
+path without the query string), never stored in an analytics event (`catalog_searched` gets only
+`text_query` and `word_count`) and not passed on to the notice page link.
 
 ## Reporting a vulnerability
 

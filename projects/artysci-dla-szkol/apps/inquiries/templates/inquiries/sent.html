@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Zapytanie wysłane" %} – {% translate "Artyści dla szkół" %}{% endblock %}
+
+{% block content %}
+  <h1>{% translate "Zapytanie wysłane" %}</h1>
+  <p role="status">{% blocktranslate count n=contacts|length %}Wysłaliśmy zapytanie do artysty. Dostanie e-mail z linkiem do zapytania.{% plural %}Wysłaliśmy to samo zapytanie do {{ n }} artystów. Każdy dostanie e-mail z linkiem do zapytania i informację, że dostało je kilka osób.{% endblocktranslate %}</p>
+  <h2>{% translate "Dane kontaktowe" %}</h2>
+  <p>{% translate "Te dane są widoczne tylko dla Twojej placówki i tylko tutaj. Nie podawaj ich dalej." %}</p>
+  <ul id="contacts">
+    {% for artist, email in contacts %}
+      <li>
+        <a href="{% url 'profiles:public' artist.slug %}">{{ artist.name }}</a>:
+        <a href="mailto:{{ email }}">{{ email }}</a>
+      </li>
+    {% endfor %}
+  </ul>
+  <h2>{% translate "Treść zapytania" %}</h2>
+  {% include "inquiries/_details.html" %}
+{% endblock %}

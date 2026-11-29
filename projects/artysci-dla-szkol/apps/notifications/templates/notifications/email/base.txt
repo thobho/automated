@@ -1,0 +1,11 @@
+{% load i18n %}{% autoescape off %}{% translate "Dzień dobry," %}
+
+{% block body %}{% endblock %}
+
+{{ cta_label }}:
+{{ cta_url }}
+
+--
+{% block reason %}{% endblock %}
+{% translate "Serwis Artyści dla szkół" %}
+{% endautoescape %}

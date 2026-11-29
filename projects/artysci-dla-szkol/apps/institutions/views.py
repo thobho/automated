@@ -4,6 +4,7 @@ placeholder. Views parse the request, call `services`, render a response."""
 from django import forms
 from django.shortcuts import render
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
@@ -52,12 +53,22 @@ class InstitutionRegistrationForm(forms.Form):
         return data
 
 
+def _next_path(request) -> str:
+    """A local `next` path (e.g. back to an inquiry form), else empty."""
+    target = request.POST.get("next") or request.GET.get("next") or ""
+    allowed = url_has_allowed_host_and_scheme(
+        target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    )
+    return target if target.startswith("/") and allowed else ""
+
+
 def _form_page(request, form, *, status=200, unavailable=False):
     # Keep a chosen suggestion selected when the form comes back with an error.
     chosen = services.rspo_entry(form.cleaned_data.get("rspo_number")) if form.is_bound else None
     context = {
         "form": form,
         "unavailable": unavailable,
+        "next": _next_path(request),
         "suggestions": [chosen] if chosen else [],
         "chosen": chosen.rspo_number if chosen else None,
         "types": InstitutionType.choices,
@@ -86,12 +97,13 @@ def register(request):
         request.META.get("REMOTE_ADDR", ""),
         rspo_number=data["rspo_number"],
         link_base=request.build_absolute_uri("/"),
+        next_path=_next_path(request),
     )
     if result is Registration.UNAVAILABLE:
         return _form_page(request, form, status=503, unavailable=True)
     context = {
         "email": email,
-        "next": reverse("institutions:start"),
+        "next": _next_path(request) or reverse("institutions:start"),
         "rate_limited": result is Registration.RATE_LIMITED,
     }
     status = 429 if result is Registration.RATE_LIMITED else 200

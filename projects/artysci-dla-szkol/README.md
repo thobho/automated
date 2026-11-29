@@ -129,8 +129,29 @@ uv run python manage.py makemigrations --check --dry-run --settings=config.setti
 | `config.settings.prod` | `wsgi.py`/`asgi.py` default | `DATABASE_URL`, required |
 
 `prod` fails at startup with `Missing required environment variable <NAME>` when
-`DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS` or `DATABASE_URL` is missing. All variables are
-documented in [`.env.example`](.env.example).
+`DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `DATABASE_URL`, `MEDIA_PUBLIC_BASE_URL` or `SITE_URL`
+is missing. All variables are documented in [`.env.example`](.env.example).
+
+`SITE_URL` (public origin, e.g. `https://artysci.example.pl`, no trailing slash) builds the
+absolute URLs of canonical links, Open Graph tags, JSON-LD and the sitemap. It is required in
+`prod` (no default), defaults to the LAN address `http://192.168.68.62:8100` in `pirx` and to
+`http://localhost:8000` in dev and test.
+
+## Search engine visibility (US-3.4)
+
+The public page `/artysci/<slug>/` is server-rendered with `<title>`, a meta description (about
+text, at most 155 characters, cut at a word, no HTML), `<link rel="canonical">`,
+`robots: index,follow`, Open Graph and Twitter card tags and schema.org JSON-LD
+(`PerformingGroup` for theatre and music, `Person` for illusion, `Organization` otherwise: name,
+description, image, url, `areaServed` regions, `makesOffer` names without prices; never e-mail,
+phone or address). `og:image` is the main photo when the page has one, else
+`static/profiles/og-default.png`. All of it is built in `apps/profiles/seo.py` from the published
+snapshot, which also stores the artist type and regions (a page published before T39 gets them
+with the next "Opublikuj zmiany"). The JSON-LD is an `application/ld+json` data block: no inline script runs and the CSP
+is unchanged. `/sitemap.xml` lists published pages only (`lastmod` = last publication time, at most
+50,000 URLs, revalidated on every request so a withdrawal is gone at once); `/robots.txt` allows
+public pages, disallows `/panel/` (incl. the preview), `/admin/`, `/django-admin/` and `/artysta/`,
+and names the sitemap. The preview keeps `noindex` and `X-Robots-Tag`.
 
 ## Security and logging
 
@@ -249,6 +270,9 @@ App `apps/artists`, logic in `services.py` (D102):
   (materials is a placeholder until US-2.3A).
 - `make seed` fills basics for `artysta01`–`artysta09`; `artysta10@example.invalid` keeps empty
   basics to try the wizard.
+- `make seed` also gives `artysta01`–`artysta09` a fixed set of 1–3 catalog topics and 1–2 forms
+  (from the starting dictionary entries); `artysta10` gets none. An artist that already has any
+  topic or form is left unchanged, so the seed never overwrites the artist's choices.
 
 ## Artist profile wizard: offers and repertoire (US-2.9)
 
@@ -272,7 +296,7 @@ App `apps/artists`, model `Offer`, logic in `services.py` (D103):
 
 ## Artist statements (US-8.2)
 
-App `apps/trust`, logic in `services.py` (D104). Wordings come from the owner's lawyer (D30);
+App `apps/trust`, logic in `services.py` (D104). Wordings are drafted by an agent (US-8.10), reviewed by a lawyer and approved by the owner (D30, D116);
 `make seed` publishes placeholders starting with "PROJEKT – tekst zastępczy".
 
 - Six statement kinds are `LegalDocument` kinds (versioned, immutable): `child_protection`,
@@ -293,9 +317,9 @@ App `apps/trust`, logic in `services.py` (D104). Wordings come from the owner's 
 - `{% load statements %}{% artist_statement_badges artist %}` lists the counted statements under
   "Oświadczenie artysty" with a note that the service does not check them (D31); on the wizard
   overview now, the public profile (US-3.1) reuses it.
-- Daily job `trust.check_insurance_expiry` (07:00) queues one plain-text reminder
-  (`trust.send_insurance_reminder`, `email` queue, statement id only) per expired OC statement,
-  once (`StatementReminder`). An expired OC stops counting by date even before the job runs.
+- Daily job `trust.check_insurance_expiry` (07:00) hands one plain-text reminder per expired OC
+  statement to the notification outbox (event key `insurance_expired:<statement id>`, see
+  "Notification outbox"), once (`StatementReminder`). An expired OC stops counting by date even before the job runs.
   Run it by hand: `uv run python manage.py shell -c "from apps.trust import services; print(services.queue_insurance_reminders())"`.
 
 ## Institution registration (US-1.2)
@@ -374,7 +398,7 @@ Code in `apps/accounts/roles.py` (rules) and `apps/accounts/permissions.py` (vie
 
 ## Legal documents (US-8.1)
 
-App `apps/trust`. The texts come from the owner's lawyer (D30); agents only build the mechanism.
+App `apps/trust`. The texts are drafted by an agent (US-8.10), reviewed by a lawyer and approved by the owner (D30, D116).
 
 - `LegalDocument`: kind (`terms`, `privacy`, `cookies`), version (1, 2, ... per kind), plain-text
   body (rendered escaped with `linebreaks`), `published_at`, `material`. Published versions are
@@ -410,6 +434,86 @@ PostgreSQL; there is no Redis. Queues: `default`, `ai`, `media`, `email` (`apps/
   `uv run python manage.py shell -c "from apps.core import jobs, tasks; jobs.enqueue(tasks.ping, token='x')"`.
 - Tests use the in-memory connector (`apps/core/testing.py`) on SQLite and run against real
   PostgreSQL when `DATABASE_URL` is set (`test_jobs_postgres.py`).
+
+## Notification catalog (US-7.1, D134)
+
+Every notification is declared once in `apps/notifications/catalog.py` (recipient, channels, opt-out
+rule, template, default subject and button label). Code sends with
+`notify(kind, event_key, recipient, context)` (`apps.notifications.services`): it checks the kind is
+in the catalog (`UnknownNotification` otherwise, nothing queued), renders the entry's template
+and queues it on the outbox. Callers do not call `queue_email` for catalog kinds. Only `email` and
+`in_app` are valid channels (D28); anything else raises `CatalogError` when the module loads. The
+opt-out rule is stored, not applied yet (US-7.3).
+
+| # | Type (`Kind`) | Recipient | Can be switched off | Sent today |
+|---|---|---|---|---|
+| 1 | `login_code` | any user | no | yes (accounts) |
+| 2 | `institution_verified` | institution | no | yes (verification, one per confirmed member) |
+| 3 | `profile_status` | artist | no | yes (generation ready / needs attention) |
+| 4 | `profile_published` | artist | no | yes (publish, withdraw) |
+| 5 | `new_inquiry` | artist | no | template only |
+| 6 | `inquiry_reminder` | artist | no | template only |
+| 7 | `offer_received` | institution | no | template only |
+| 8 | `offer_accepted` | both parties | no | template only |
+| 9 | `other_artist_chosen` | artist | no | template only |
+| 10 | `inquiry_expired` | both parties | no | template only |
+| 11 | `cancelled` | other party | no | template only |
+| 12 | `performance_check` | both parties | no | template only |
+| 13 | `thread_message` | other party | yes (grouped, D27) | template only |
+| 14 | `notice_match` | artist | yes: immediately / daily / off | template only |
+| 15 | `notice_offer` | institution | yes: immediately / daily | template only |
+| 16 | `notice_no_offers` | institution | no | template only |
+| 17 | `moderation_decision` | content author | no | template only (no moderation decision exists yet) |
+
+System messages without a table row: `email_change`, `email_change_notice`, `insurance_expired`
+(sent). Event keys: `login:<challenge>`, `institution_verified:<institution>:<user>`,
+`profile_status:<generation>`, `profile_published:<artist>:<published_at>`,
+`profile_withdrawn:<artist>:<withdrawn_at>`. A new trigger adds a `notify` call with a stable key
+and a test that runs the event twice.
+
+## Notification outbox (US-7.5, D132)
+
+Any app sends e-mail through `apps/notifications`, never with `send_mail` directly (catalog kinds
+go through `notify`, which uses this):
+
+```python
+from apps.notifications.services import queue_email
+from apps.notifications.models import Kind
+
+queue_email(
+    "insurance_expired:42", Kind.INSURANCE_EXPIRED, user_or_address, subject, text_body, html_body
+)
+```
+
+### Adding an e-mail (US-7.2, D133)
+
+Every e-mail uses the shared Polish layout in `apps/notifications/templates/notifications/email/`
+(`base.html`, `base.txt`): greeting, body, **one** main button, footer with the reason.
+
+1. Create `<app>/templates/<app>/email/<name>.html` and `<name>.txt`, both extending the two base
+   templates and filling `{% block body %}` and `{% block reason %}`. No images, web fonts,
+   tracking pixels or other links; inline styles are allowed only in e-mail templates.
+2. Render with `subject, text, html = render_email("<app>/email/<name>", {"subject": ..., "cta_url": ..., "cta_label": ..., **your_context})`
+   (`apps.notifications.rendering`). `cta_url` must be an absolute link to the service; without it (or
+   the label or subject) `EmailRenderError` is raised and nothing is queued.
+3. Hand the three strings to `queue_email(event_key, kind, recipient, subject, text, html)` with a
+   stable `event_key` (for example `login:<challenge id>`), inside the caller's transaction.
+4. No data about children in any e-mail; inquiry and notice e-mails link to the service instead of
+   quoting text, except a thread preview made with `preview(text)` (at most 200 characters).
+5. Tests: in a non-transactional test call `apps.core.testing.deliver_outbox()` to send what was queued.
+
+- Call it inside the caller's transaction: the job is deferred on commit, so a rollback leaves
+  no record and no e-mail. `event_key` is a stable string per event and unique: a second call
+  with the same key does nothing.
+- Job `notifications.send_email` (queue `email`, record id only) sends through Django's e-mail
+  backend with up to 5 attempts at growing waits (5, 10, 20, 40 s), under a row lock; a record
+  that is already `sent` or `failed` is never sent again. After the 5th failure it is `failed`.
+- Subject, text and HTML body live in the record only until it is `sent` or `failed`, then they are emptied.
+- Send log: `/django-admin/notifications/outboxemail/` (staff, read-only): recipient, type,
+  status, attempts, times, last error class; filters by type and status, search by address;
+  never the subject or body. Send records have no retention yet (US-8.7).
+- Try it: `uv run python manage.py shell -c "from apps.notifications.services import queue_email; queue_email('try:1', 'new_inquiry', 'test@example.invalid', 'Test', 'Test')"`
+  then `make worker`.
 
 ## AI adapter
 
@@ -488,6 +592,156 @@ can be reproduced and generator changes can be compared (D13, D14). Code: `apps/
 - Not here yet: the hard-rule validator and repair loop (US-2.5b–c), the public template
   (US-3.1), re-running a stored generation and the evaluation set (US-11.2–11.4).
   `apps/quality/tests/fake_generator.py` is a test-only generator showing the full flow.
+
+## Generator test set (US-11.2)
+
+A versioned set of **synthetic** artist material packages in three quality levels (`weak` słabe,
+`medium` średnie, `rich` bogate), each with checkable expectations. A package loads as a test
+artist and runs through the existing generator. Code: `apps/quality/testset.py`; the 30 packages
+(6 from T41, 24 from T42: 10 per level, every artist type at least 3 times) live in
+`apps/quality/testset/<slug>/package.json`.
+
+- **Switch.** `QUALITY_LAB_ENABLED` (env, default off; on in the dev, test and pirx settings,
+  off in prod). With it off, `testset_check`, `testset_load` and `load_package` refuse and
+  create no rows, so test artists never appear in production.
+- **Commands** (from the project folder): `uv run python manage.py testset_check` validates every
+  package and prints a table (slug, origin, level, type, number of expectations); exit code 1 and
+  the package name plus the problem on an invalid one. `uv run python manage.py testset_load
+  [--package <slug>]` creates or updates `testset-<slug>@example.invalid` and prints materials,
+  offers and `input_fingerprint`; loading an unchanged package again changes nothing, a changed
+  one replaces the materials and offers (stored generations are never touched).
+- **Format.** `package.json`, checked against `apps/quality/testset/package.schema.json`:
+  `slug` (= folder name), `origin` (`synthetic`; `consented` is part of the format but the loader
+  refuses it: the service has no consent record for the test set yet, D12), `level`, `artist`
+  (type from the existing list, name, city, voivodeships, audiences), `questionnaire`, `offers`,
+  `site_text`, `documents` (`name`, `text`: as extracted from a PDF), `videos` (`url`, `title`:
+  the title comes from the package, no oEmbed), `photos` and `expectations`. No binary files:
+  a photo is drawn deterministically with Pillow at load time from `{"kind": "normal" |
+  "low_resolution" | "poster" | "screenshot", "width", "height"}` and goes through the real
+  upload, scan and quality checks, so `build_input` shows the real flags and `can_be_main`.
+- **Expectations**, a closed set (an unknown kind or a path not in the profile schema is an
+  error when the package is checked, never a silent pass): `field_empty` / `field_not_empty`
+  (`path`, dotted, e.g. `hero.main_photo_id`; `null`, `""`, `[]` count as empty), `text_present` /
+  `text_absent` (`text`, compared case-insensitively after whitespace normalisation, in the public
+  texts), `no_price` (no price such as "1 200 zł" or "cena: 900" in the public texts; fails with
+  the path), `gap_reported` (`code` in `gaps`). `check_expectations(package, profile_json)`
+  returns `Result(kind, detail, passed, message)` for each.
+- **Scripted profile.** `apps/quality/scripted.py: scripted_profile(input_data)` is a profile built
+  from `build_input` data only (no AI): valid against the JSON Schema, clean for the validator and
+  meeting every expectation of all packages. Use it as the `FakeClient` reply:
+  `FakeClient(reply=json.dumps(scripted_profile(build_input(artist))))`.
+- **Adding a package.** Create `apps/quality/testset/<slug>/package.json` (copy a package of the
+  same level), run `testset_check` (the tests pick the folder up by themselves) and make sure the
+  scripted profile meets its expectations (the parametrised test says which one fails). Packages are versioned in git; changing one changes its digest and the next
+  `testset_load` replaces the artist's materials.
+- **Synthetic only (D12, D57).** Names, towns, texts, offers and video titles are invented. No
+  e-mail, phone, account number or real site: `check_package` runs the project scrubber over every
+  text (it must change nothing) and allows only `example.invalid` hosts and YouTube/Vimeo links
+  (invented ids). Materials of real artists need the separate consent from D12, which is not built.
+
+## Automatic evaluation of the test set, part 1 (US-11.3A)
+
+One command runs the generator on the test set and writes a report: for each package the validator
+result, the expectation results and an **independent AI review** with a 1 to 5 score in six
+dimensions and quotes of the problems. Code: `apps/quality/evaluation.py` (runner, summary,
+report) and `apps/quality/reviewer.py` (reviewer). Page metrics, screenshots, CI and the version
+gate are later stories (US-11.3B, US-11.4).
+
+```
+uv run python manage.py evaluate_testset [--package <slug>]... [--level weak|medium|rich] \
+    [--output report.json] [--resume <run id>] [--key-file ~/.config/automated/secrets.env]
+```
+
+- **Refuses** with `QUALITY_LAB_ENABLED` off (no AI call) and for a `consented` package. It prints
+  one line per package (generation id and status, hard rules, failed expectations, the six scores
+  or `brak oceny` with the reason, problems, unverified quotes, cost) and a summary: packages,
+  hard-rule pass share, failed expectations, mean per dimension overall and per level (missing
+  scores are left out and their number is shown in brackets), cost. The AI client is `AI_CLIENT`;
+  with `--key-file` the real OpenRouter client is used (spends money), the key is read like in
+  `ai_smoke` and is never printed or written anywhere. A real run needs `AI_MAX_TOKENS` of about
+  8000: with the default 2048 the generator's reply is cut off and every package ends `błąd`
+  ("Odpowiedź AI nie jest poprawnym JSON-em").
+- **Same path as production.** Each package is loaded (`load_package`), then `start_generation`
+  and `profiles.generation.run_generation` run in the foreground (first call, validator, up to 2
+  repair rounds). A generation ending `błąd` counts as failed for the hard rules and has no
+  review; one ending `do przeglądu` also fails them but is reviewed.
+- **The reviewer** (`purpose=profile_review`, one call per package, no retries) is a separate call
+  through `apps/profiles/ai`. It gets only `build_input` and the finished profile without its
+  `claims_audit`; never the generator instructions, the validator findings, earlier replies or the
+  repair history. Its instructions (`apps/quality/prompts/review_instructions.md`, with a Polish
+  description of 1, 3 and 5 for every dimension) and reply schema
+  (`apps/quality/schemas/review.json`) are registry components `instructions:profile_review` and
+  `schema:profile_review`, v0.1, not part of the generator's `COMPONENTS`; changing them needs a
+  version bump (`generator_manifest --write`).
+- **Rubric.** Dimensions (keys in the reply and in the report): `wiernosc`, `kompletnosc`,
+  `przydatnosc`, `jezyk`, `ton`, `uczciwosc` (wierność, kompletność, przydatność, język, ton,
+  uczciwość wobec braków), each an integer 1 to 5. A problem has `dimension`, `quote` (verbatim
+  from the profile) and `explanation`. A quote that is not a substring of the profile's public
+  texts (after whitespace normalisation) is kept with `"unverified": true` and counted.
+- **No invented scores.** Invalid JSON, a score of 6, a missing dimension or any AI error gives
+  the review status `brak oceny` with the reason (never reply text); the package keeps its other
+  results and the run goes on. On the kill switch or a cost cap the run stops, is marked
+  `niekompletny` and no further call is made; `--resume <id>` evaluates only the missing packages
+  and refuses when a generator or reviewer component, the AI model, the AI client (`ai_client`,
+  e.g. `fake` vs `openrouter`) or a package changed since the run started. A generation paid for
+  whose review was refused by the cap is redone on resume; its cost stays in the run's
+  `abandoned_cost_usd`, so `cost_usd` covers every call. An unexpected error closes the run as
+  `niekompletny` (note `przerwano błędem`) and is re-raised; a run left `trwa` by a killed process
+  can be resumed after `GENERATION_STALE_SECONDS` without activity.
+- **Storage.** `EvaluationRun` (component versions and hashes of the generator and the reviewer,
+  AI models, package-set hash, times, cost, status `trwa` / `niekompletny` / `zakończony`) and
+  `PackageEvaluation` (run, slug, package hash, generation, validator summary, expectation
+  results, six nullable scores, problems, review status and reason, review `AICall` ids, cost).
+  Cost is the generation plus the review calls (`AICall`). A finished run and every package row
+  are append-only (edits and deletes are refused, like `Generation`). Read-only, staff-only admin:
+  `/django-admin/quality/evaluationrun/` and `/django-admin/quality/packageevaluation/`.
+- **JSON report** (`--output`), format `evaluation-report/2` (v2 adds `catalog`, the error catalog code or null, to every validator finding, and `summary.catalog_findings`):
+  `{"format", "run": {id, status, note, level, started_at, finished_at, generator_components,
+  reviewer_components, generator_model, reviewer_model, ai_client, package_set_hash, packages, cost_usd},
+  "summary": {as printed, plus the failed expectations}, "packages": [{slug, level, package_hash,
+  generation: {id, status, repair_rounds, duration_ms, cost_usd}, hard_pass, validator: {ok, hard,
+  soft, repair_rounds, repair_stopped}, expectations: [{kind, detail, passed, message}], review:
+  {status, reason, scores: {<dimension>: 1-5 or null}, problems: [{dimension, quote, explanation,
+  unverified}]}, profile, cost_usd, duration_ms}]}`. Synthetic data only; no key, prompt or
+  instruction text.
+
+## Katalog błędów (US-11.7)
+
+Każdy znaleziony błąd generatora ma typ, sposób zapobiegania i przypadek regresji. Katalog:
+`apps/quality/error_catalog.json` (schemat: `error_catalog.schema.json`, kod: `catalog.py`),
+zarejestrowany jako komponent `catalog:error_catalog` (v0.3, poza `COMPONENTS` generatora): zmiana
+katalogu, schematu lub pliku w `error_cases/` bez podniesienia wersji nie przechodzi testu manifestu.
+
+Wpis: `code` (angielski, kebab-case), `name` i `description` po polsku, `found` (data), `handling`
+i `cases`. `handling` to `{"kind": "validator_rule", "rule": "RULE_PHRASES"}` (stała z
+`apps/profiles/validator.py`) albo `{"kind": "instruction_example", "anchor": "x"}` (w instrukcjach
+`apps/profiles/prompts/profile_instructions.md` stoi znacznik `<!-- katalog:x -->`). Reguła może
+mieć dodatkowo `"anchor"`: wtedy błąd jest zwalczany regułą i przykładem w instrukcjach (sprawdzane
+są oba). Wpisy z #201: `opinia-ucznia` (twarda `RULE_PUPIL`: autor to dziecko lub uczeń),
+`liczba-spoza-zrodel` (twarda `RULE_NUMBERS`), `szacunek-bez-zastrzezenia` (miękka `RULE_HEDGE`:
+„około/ok./ponad/prawie/niemal/blisko” przed liczbą w źródle znika na stronie albo zmienia
+się na inne). Wpisy z #197 (pozostałe twarde reguły; `RULE_NUMBERS` ma już `liczba-spoza-zrodel`):
+`opinia-nie-doslownie` (`RULE_QUOTES`), `media-spoza-materialow` (`RULE_MEDIA`),
+`obietnica-gwarancji` (część obietnic `RULE_PHRASES`) i `przekroczony-limit-dlugosci`
+(`RULE_LENGTHS`). Przypadek:
+- `validator`: paczka syntetyczna i plik `error_cases/<code>/<paczka>.json` z profilem zawierającym
+  błąd (zgodnym ze schematem profilu); walidator musi go oznaczyć regułą wpisu, a skryptowy dobry
+  profil paczki nie może;
+- `expectation`: paczka syntetyczna i oczekiwanie z jej `package.json` (rodzaje z D118).
+
+Sprawdzenie: `uv run python manage.py error_catalog_check` (jedna linia na wpis; kod wyjścia ≠ 0
+i nazwa wpisu przy: schemacie, nieznanej regule, braku znacznika, braku przypadku, paczce
+nieistniejącej lub nie-syntetycznej, fixture, którego walidator nie oznacza, oczekiwaniu, którego
+paczka nie ma). Wymaga `QUALITY_LAB_ENABLED`. To samo robi `apps/quality/tests/test_catalog.py`,
+więc CI zawodzi przy zepsutym katalogu. Raport oceny (`evaluate_testset`) podaje kod katalogu przy
+uwadze walidatora, której reguła jest w katalogu.
+
+**Nowy błąd:** (1) nadaj typ i kod; (2) dodaj regułę walidatora albo przykład w instrukcjach ze
+znacznikiem; to zmiana generatora (D13, D14): podnieś wersję komponentu i zapisz ją
+`manage.py generator_manifest --write`; (3) dodaj przypadek: fixture w `error_cases/<code>/` albo
+oczekiwanie w paczce syntetycznej (D12, D57; nigdy dane prawdziwych artystów); (4) dodaj wpis do
+katalogu, podnieś `CATALOG_VERSION` w `catalog.py`, `generator_manifest --write`; (5) PR zatwierdza
+człowiek (D13, D14). Poza zakresem: wpisy dla pozostałych reguł, błędy z panelu (US-11.6).
 
 ## Profile generation (US-2.5A)
 
@@ -746,6 +1000,48 @@ App `apps/analytics`. No cookies, no PII, no third party (D38, D39).
   publication minimum. `completeness_percent(artist)` is the function US-2.8 uses for the
   "published" event; no event is emitted here.
 
+## Publication and withdrawal (US-2.8)
+
+`apps/profiles/publication.py`. Panel: `/panel/publikacja/` (status, blockers with links),
+POST-only `opublikuj/`, `zmiany/` ("Opublikuj zmiany"), `wycofaj/`, and a GET confirmation page
+`wycofanie/`. Public page: `/artysci/<slug>/` (anonymous, server-rendered, T32 template).
+
+- `publication_blockers(artist)`: Polish reasons (name, region, generated page, "O artyście" text,
+  an offer, child-protection statement; an e-mail or phone in the name, city, texts, offers or photo
+  alt texts, D9, found by `contact.py`). Publishing is refused while the list is not empty.
+- Publishing copies everything the page shows into `PublishedPage`: texts and theme of the current
+  version, name, city, offers and the ids and alt texts of the materials. Later edits, uploads,
+  offers and renames stay private until "Opublikuj zmiany" (`has_unpublished_changes`).
+- Slug, state and dates are read-only in the Django admin: only `publication.py` writes them.
+- Only removal is immediate: a deleted material disappears, and without a current "Prawa do
+  materiałów" statement (checked per request) no photo, video or link is shown.
+- Recordings never show the uploaded file's name ("Nagranie 1" instead).
+- Slug: made once on the first publication from the name (ASCII, lowercase, hyphens, `-2`, `-3` on
+  collision), never changed by renames, kept after withdrawal (never reused, republication gives
+  the same one); reserved words (`RESERVED_SLUGS`) are skipped.
+- Draft, withdrawn and unknown slugs give the same 404. `Cache-Control: no-cache` (a cache must
+  revalidate, so a withdrawal is visible at once). Preview stays `noindex`; the public page is not.
+- `Artist.objects.published()` is the only definition of "publicly visible" (catalog, US-4.1); it
+  leaves out deactivated accounts.
+- Events `profile_published` (`profile_id`, `completeness_percent`) and `profile_withdrawn`.
+- "Kopiuj link" on the panel of a published page copies the absolute public address (from
+  `SITE_URL`) with `static/js/copy-link.js`; without JavaScript the read-only field is the fallback.
+
+## Private preview links (US-3.7)
+
+`apps/profiles/previews.py`. On `/panel/publikacja/` the artist creates a link ("Utwórz link do
+podglądu", POST `podglad/utworz/`) and revokes one ("Odwołaj link", POST `podglad/odwolaj/`).
+`/podglad/<token>/` shows the current version read-only to anyone with the link, also before the
+D6 minimum; contact data is replaced by "[ukryte]", materials need the rights statement.
+
+- The full URL is shown once, in the answer to the create POST; the database holds only the
+  SHA-256 of the token. Valid 7 days, at most 3 active links, none while the page is withdrawn.
+- Expired, revoked, unknown and malformed tokens give the same 404. Wrong tokens are limited per
+  IP (`PREVIEW_LIMIT_PER_IP`, `PREVIEW_LIMIT_WINDOW`; then 429).
+- Headers: `noindex` meta, `X-Robots-Tag: noindex, nofollow`, `Cache-Control: no-store`,
+  `Referrer-Policy: no-referrer`. Logs show `/podglad/[token]/`; visits are not counted.
+- Daily job `profiles.purge_preview_links` (04:41) deletes links that ended over 30 days ago.
+
 ## Page themes (US-3.2)
 
 Four themes, a closed list (`Theme` in `apps/profiles/themes.py`; slugs equal the `theme` enum of
@@ -768,6 +1064,128 @@ the AI schema): `burgundy_light` (jasny burgund, the default), `cream_green` (kr
   `themes.css`, and add the slug to the AI schema enum (separate task: the schema is not changed
   here). The tests pick it up through `Theme`; they fail until the CSS matches and the contrast holds.
 
+## Accessibility of the public page (US-3.6)
+
+What the page and its preview guarantee, and where it is tested:
+- **Alt texts:** `Material.alt_text` (optional, set by the artist next to each photo on the materials
+  page, `POST artysta/profil/materialy/<id>/opis/`); without it `accessibility.photo_alt()` gives the
+  Polish fallback "<name> – zdjęcie <n>". No AI call. Decorative images (the initial frame, the video
+  placeholder) are `aria-hidden` / `alt=""`.
+- **Keyboard:** skip link "Przejdź do treści" first in the tab order; gallery photos are links that
+  `static/profiles/page.js` opens in a modal `<dialog>` (Esc closes, Tab loops inside, arrows move,
+  focus returns to the photo); "Pokaż pozostałe" is a button with `aria-expanded`/`aria-controls`
+  (without script the extra offers simply stay visible); FAQ is a plain `<dl>`.
+- **Focus:** `.artist-page :focus-visible` draws a 3 px `var(--focus)` outline; `LARGE_PAIRS` in
+  `themes.py` keeps it at 3:1 or more on paper, card and band in every theme. Everything outside the
+  themed root (skip link, account links, theme switch, editor, footer) gets a `#111` outline. The
+  browser walk measures every tab stop in all four themes.
+- **Motion:** `page.css` ends with a `prefers-reduced-motion: reduce` block that shortens animations
+  and transitions and turns smooth scrolling off; `test_accessibility.py` scans every
+  `static/profiles/*.css` and fails on a `transition`, `animation` or `scroll-behavior` that is not
+  inside `@media (prefers-reduced-motion: no-preference)`.
+- **Tests:** `apps/profiles/tests/test_accessibility.py` (service, template, stylesheets) and
+  `tests/e2e/test_accessibility.py` (axe in all four themes, keyboard walk, button, dialog, reduced
+  motion).
+
+**Checklist for a new section or control** (copy into the PR):
+1. Every `<img>` has `alt` (text from the service, or `""` when decorative).
+2. One `h1`; the section has an `h2` and `aria-labelledby`; no skipped heading levels.
+3. Everything clickable is a real `<a href>` or `<button>`; labels are visible or `aria-label`; link
+   texts make sense out of context.
+4. Tab order follows the visual order; a widget that opens (dialog, expander) manages focus and Esc.
+5. Colours come from theme tokens only; a new token pair goes into `TEXT_PAIRS`/`LARGE_PAIRS`.
+6. Any motion lives under `prefers-reduced-motion: no-preference`; no inline script or style.
+7. Add the section to the seeded data of `tests/e2e/test_accessibility.py` and run it.
+
+## Catalog dictionaries: topics and forms (US-4.6)
+
+- Two closed dictionaries, "Tematyka" (`topic`) and "Forma" (`form`), live in `apps/catalog`
+  (`DictionaryEntry`, plus `ArtistEntry` for the artist ↔ entry assignment). Starting entries come from
+  a data migration (topics: uzależnienia, hejt, bezpieczeństwo, emocje, ekologia; forms: spektakl,
+  warsztaty, pokaz).
+- The administrator works in `/django-admin/` → "Pozycje słowników": add, rename, deactivate, and the
+  action "Połącz z inną pozycją" (confirmation page with the number of profiles to move; same dictionary
+  only). Kind and slug are read-only after creation; the slug is made once from the name and never changes,
+  so filter URLs stay stable. An entry with assignments cannot be deleted, only merged or deactivated.
+- All writes go through `apps/catalog/services.py` (`add_entry`, `rename_entry`, `deactivate_entry`,
+  `merge_entries`, `set_artist_entries`, `active_entries`). Step 1 of the wizard offers the active entries
+  as two optional checkbox groups and saves them in the same transaction as the basics.
+- Not yet: AI assignment, the admin panel outside django-admin (US-9.1).
+
+## Public catalog (US-4.1)
+
+- `/artysci/` (anonymous, GET only, `Cache-Control: no-cache`): published artists as cards, 24 per page,
+  `?strona=N` with plain-link pagination; an invalid or out-of-range page is the site 404. A link
+  "Artyści" is in the header. Temporary order: latest publication first, then id (D16 comes with US-4.4).
+- Read model `CatalogEntry` (`apps/catalog/listing.py`): one row per publicly visible artist, copied from
+  the publication snapshot only (name, type, voivodeships, age groups, topics, forms, main photo id and alt,
+  lowest price in whole zł, each offer's price and duration, publication time). Age groups, topics, forms
+  and offer prices/durations are part of the snapshot since T52, so a change shows after "Opublikuj
+  zmiany"; an older snapshot gives a row without them.
+- `listing.sync` runs inside publish and "Opublikuj zmiany"; `listing.remove` on withdrawal. The list also
+  asks `Artist.objects.published()`, so a deactivated account disappears at once. After restoring data:
+  `uv run python manage.py rebuild_catalog` (idempotent; also drops stale rows).
+- Load-test data (dev/test only): `uv run python manage.py catalog_fake_entries --count 200` (`--seed`
+  defaults to 0; `--delete` removes only the synthetic `fake-*@example.invalid` users and their rows).
+- The badge "zweryfikowany" depends on `listing.is_verified()`, which returns False until US-8.3.
+
+### Catalog performance and the load test (US-4.7, D131)
+
+On PostgreSQL the list filters, counts, orders and paginates in the database: JSON list filters use
+`@>` (GIN `jsonb_path_ops` indexes, migration 0006), price and duration use a `jsonb_path_exists`
+test, `q` is scored in SQL, the daily shuffle is `sha256()` in SQL, and only one page of ids is
+fetched (`LIMIT 24`). SQLite (the local test fallback) keeps the Python path. A test keeps both
+results identical.
+
+Load test: a seeded mix of about 90 URLs (no filter, each single filter, 2-4 filters, `q` with
+inflected and mistyped words, `q` + filters, `strona=200`, empty results), each requested twice.
+It prints count, p50, p95 and max and exits 1 when p95 is not below the threshold, naming the slowest URLs.
+
+- Dev database: `make load-test-dev` (migrates, fills 10 000 rows, runs the test), or by hand:
+  `uv run python manage.py catalog_fake_entries --count 10000` then
+  `uv run python manage.py catalog_load_test [--threshold-ms 1000] [--repeat 2] [--seed 0]`.
+  It refuses outside the dev/test settings (the requests write analytics events).
+- Scratch database (as in CI): `make load-test` (pytest, 10 000 rows; `CATALOG_LOAD_COUNT` changes it).
+- Measured on pirx (PostgreSQL 17 in a container, 10 000 rows, 186 requests): before p50 455 ms,
+  p95 735 ms, max 869 ms; after p50 164 ms, p95 218 ms, max 539 ms.
+
+### Catalog filters (US-4.2)
+
+A GET form on `/artysci/` (works without JavaScript); the filters live in the URL, so a result link can be
+shared, and pagination links keep them. One value per parameter, combined with AND:
+
+| Parameter | Value |
+|---|---|
+| `wojewodztwo` | voivodeship code, matched against the artist's area of operation (not the city) |
+| `rodzaj` | artist type (`theatre`, `music`, ...) |
+| `wiek` | age group (`kindergarten`, `grades_0_3`, ...) |
+| `tematyka`, `forma` | slug of an active dictionary entry |
+| `cena_max` | whole zł; an artist matches when one offer costs at most this (an offer "na zapytanie" never matches) |
+| `czas_max` | minutes; with `cena_max` the same offer must satisfy both; an offer without duration never matches |
+| `strona` | page number |
+
+Unknown values and non-numbers are ignored ("dowolny") and never shown back. No results: the page offers
+a link per active filter that drops only it, "Wyczyść filtry" and the button to `/ogloszenia/nowe/` (a
+"wkrótce" placeholder until US-6.1) with the same filters and `zrodlo=katalog`. Events: `catalog_searched`,
+`catalog_no_results`, `catalog_notice_cta_clicked`. Code: `apps/catalog/filters.py`.
+
+### Catalog text search (US-4.3, D129)
+
+The "Szukaj" field (`q`, at most 100 characters) on `/artysci/` finds artists by name, published offer
+titles and topic names. It combines with the filters (AND), is kept by every pagination link, and
+works without JavaScript. Polish inflection ("hejcie" finds "Cena hejtu"), missing Polish letters
+("uzaleznieniach") and one typo in words of 5+ letters ("kerda" finds "Kreda") are handled; function
+words ("o", "w", "na", "dla", "i") are ignored. Any word may match (OR); results are ordered by match
+quality (name, then offer or topic, then typo-only), ties keep the normal order.
+
+How: no external service and no new dependency (D91). The read model stores stems without Polish letters
+(`search_name`, `search_other`, `search_fuzzy` on `CatalogEntry`), written with the row on publish, "Opublikuj
+zmiany", withdrawal and `rebuild_catalog`. On PostgreSQL migration 0004 enables `pg_trgm` and adds GIN indexes
+on those columns. `make deploy-pirx` and the compose `web` service run `rebuild_catalog` right after `migrate`, so rows that
+existed before migration 0004 get their search columns without a manual step. The typed text is never logged, never stored in analytics (only
+`text_query` and `word_count` on `catalog_searched`) and never copied into the notice page link. Code:
+`apps/catalog/search.py`.
+
 ## Decision log
 
 Decisions referenced here: D11 (vendored front-end assets, no CDN), D42 and D68 (stack: Python
@@ -787,3 +1205,51 @@ Added with T26: no new dependency; D106 (website import: SSRF-safe fetcher, limi
 PESEL and ID card numbers, contact data kept for the artist only).
 New dependencies or structural choices need a line in the decision log first
 (see [CLAUDE.md](CLAUDE.md)).
+
+## Catalog order (US-4.4, D16, D130)
+
+`/artysci/` lists artists in one order for everyone on a given Europe/Warsaw day: match (the `q`
+score, D129), then verified, then profile completeness in buckets of 10 points, then a daily
+shuffle (SHA-256 of the date and the artist id; no cookie, no stored randomness). Completeness is
+stored in `CatalogEntry.completeness_bucket` only when the page is published or "Opublikuj zmiany"
+is used; `rebuild_catalog` (every deploy) keeps the stored value, so draft edits move nobody. There is no boost, priority or paid field, by design. Code:
+`apps/catalog/ordering.py` and `listing.ranked_ids()`. Rows that existed before migration 0005 start
+with no bucket (NULL, sorted like 0); the first `rebuild_catalog` fills it for every artist whose
+draft equals the published page, the rest get it at their next "Opublikuj zmiany".
+
+## Inquiry form and drafts (US-5.1, D135)
+
+App `apps/inquiries`, logic in `services.py`. `/zapytania/nowe/<slug artysty>/` is the form for a
+published artist (other slugs: 404; artists and staff: the 403 page). Fields: date (specific, range
+or "elastycznie"), approximate hour, place (prefilled with the institution), number of children
+(1-1000), age group, classes, an offer from the artist's published page, budget in PLN and notes.
+`rule_errors()` holds the rules (no past date in Europe/Warsaw, range end not before start, offer
+belongs to the artist and is published).
+
+- A confirmed institution member gets a stored draft (`Inquiry` with status `draft` and one
+  `InquiryRecipient`) and the summary `/zapytania/<id>/` ("Wyślij" disabled until US-5.2). Members
+  of other institutions get 404 for that URL.
+- A member whose e-mail is not confirmed also gets the stored draft, then goes to the login page
+  with `next=/zapytania/<id>/`. The summary sends an unconfirmed member to log in first; the
+  e-mailed link confirms the address and opens the draft, also in another browser (the phone's
+  mail app).
+- An anonymous visitor keeps the values in their session only (`inquiry_drafts`, ignored after
+  `STASH_TTL` = 2 h so a shared computer does not prefill the form for the next person) and is sent
+  to the login page with `next` pointing back; the e-mailed link keeps `next`, and after the login
+  the form opens with every value. Nothing personal is stored in the database tables of the app
+  before login. Registration (`/rejestracja/placowka/?next=...`) keeps `next` the same way.
+- A field with an error has `aria-invalid="true"` and `aria-describedby` pointing at its message.
+- Browser test: `tests/e2e/test_inquiry_form.py`.
+
+### Sending an inquiry (US-5.2, D136)
+- In the catalog an institution user ticks up to 3 artists ("Zapytaj"); the choice is kept in the URL
+  (`?artysta=<slug>&artysta=<slug>`), so filters and pages keep it. "Zapytaj wybranych" opens
+  `/zapytania/nowe/?artysta=…` with one form for all of them (no offer field with several artists).
+  Works without JavaScript; the server enforces 1–3 distinct published artists.
+- "Wyślij" on the draft summary (`POST /zapytania/<id>/wyslij/`) moves it from `draft` to `new`, sends
+  one e-mail per artist (stating how many artists got it, no notes, no data about children) and
+  records `inquiry_sent` (count only). A second POST sends nothing.
+- The confirmation page `/zapytania/<id>/wyslane/` shows each artist's contact (the account e-mail)
+  to members of the sending institution only; everyone else gets 404. The artist opens
+  `/zapytania/<id>/otrzymane/` (read-only until the inbox, US-5.3).
+- Browser test: `tests/e2e/test_inquiry_send.py`.

@@ -12,6 +12,8 @@ from django.utils.text import slugify
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
+from . import contact
+from .accessibility import photo_alt
 from .themes import DEFAULT_THEME, theme_or_default
 
 MIN_GALLERY_PHOTOS = 4  # US-3.1: a gallery needs at least four photos
@@ -105,6 +107,8 @@ class PageContent:
     photos: list[PhotoItem] = field(default_factory=list)
     faq: list[FaqItem] = field(default_factory=list)
     theme: str = DEFAULT_THEME.value  # slug; an unknown value falls back to the default
+    artist_type: str = ""  # `ArtistType` and `Voivodeship` codes: search data only (US-3.4)
+    regions: tuple[str, ...] = ()
 
     def __post_init__(self):
         self.theme = theme_or_default(self.theme)
@@ -171,27 +175,49 @@ def _offer_tags(offer) -> tuple[str, ...]:
     return tuple(tags)
 
 
-def page_content_for(artist) -> PageContent:
-    """Build the page content from what exists: name, city, offers, ready photos/videos.
-    No AI, no main photo (US-2.6 chooses it), no texts (US-2.5 writes them)."""
-    from apps.artists import materials, services
+def _items_of(offers) -> list[OfferItem]:
+    return [OfferItem(o.title, o.description, _price_note(o), _offer_tags(o)) for o in offers]
+
+
+def _offer_items(artist) -> list[OfferItem]:
+    from apps.artists import services
+
+    return _items_of(services.offers_for(artist))
+
+
+def shown_materials(artist) -> list:
+    """The ready materials a page can show (photos, video files, video links), in page order."""
+    from apps.artists import materials
     from apps.artists.models import MaterialKind
 
-    from .services import theme_for
+    kinds = (MaterialKind.PHOTO, MaterialKind.VIDEO, MaterialKind.LINK)
+    return list(
+        materials.ready_materials(artist).filter(kind__in=kinds).order_by("created_at", "pk")
+    )
 
-    offers = [
-        OfferItem(o.title, o.description, _price_note(o), _offer_tags(o))
-        for o in services.offers_for(artist)
-    ]
+
+def _video_title(material, number: int) -> str:
+    """The title of a recording: never the uploaded file's name (it can carry personal data), and
+    no title with contact data in it (D9: a link's title comes from YouTube/Vimeo)."""
+    if material.title and not contact.contacts_in(material.title):
+        return material.title
+    return _("Nagranie %(n)d") % {"n": number}
+
+
+def _media_items(shown, name: str, alts: dict) -> tuple[list[PhotoItem], list[VideoItem]]:
+    """`alts` maps material ids to the artist's alt text (a missing one gives the fallback)."""
+    from apps.artists import materials
+    from apps.artists.models import MaterialKind
+
     photos, videos = [], []
-    for material in materials.ready_materials(artist):
+    for material in shown:
         if material.kind == MaterialKind.PHOTO:
-            alt = _("%(name)s – zdjęcie %(n)d") % {"name": artist.name, "n": len(photos) + 1}
+            alt = photo_alt(alts.get(material.pk, ""), name, len(photos) + 1)
             photos.append(PhotoItem(materials.file_url(material), alt))
         elif material.kind == MaterialKind.VIDEO and materials.file_url(material):
             videos.append(
                 VideoItem(
-                    title=material.title or material.original_name,
+                    title=_video_title(material, len(videos) + 1),
                     src=materials.file_url(material),
                     poster_url=materials.thumbnail_url(material),
                 )
@@ -199,16 +225,83 @@ def page_content_for(artist) -> PageContent:
         elif material.kind == MaterialKind.LINK and material.canonical_url:
             videos.append(
                 VideoItem(
-                    title=material.title,
+                    title=_video_title(material, len(videos) + 1),
                     link_url=material.canonical_url,
                     provider=material.get_provider_display(),
                 )
             )
+    return photos, videos
+
+
+def page_content_for(artist) -> PageContent:
+    """Build the page content from what exists: name, city, offers, ready photos/videos.
+    No AI, no main photo (US-2.6 chooses it), no texts (US-2.5 writes them)."""
+    from .services import theme_for
+
+    shown = shown_materials(artist)
+    photos, videos = _media_items(shown, artist.name, {m.pk: m.alt_text for m in shown})
     return PageContent(
         slug=slugify(artist.name) or f"artysta-{artist.pk}",
         hero=Hero(name=artist.name, city=artist.city),
-        offers=offers,
+        offers=_offer_items(artist),
         videos=videos,
         photos=photos,
         theme=theme_for(artist),
+    )
+
+
+# --- the published copy (US-2.8): everything the artist's data adds to the page, as JSON --------
+
+
+def page_data(artist, shown) -> dict:
+    """The artist's data as it is now, in the form `PublishedPage.data` stores."""
+    from apps.artists import services
+    from apps.catalog import services as dictionaries
+
+    offers = list(services.offers_for(artist))
+    return {
+        "name": artist.name,
+        "city": artist.city,
+        "artist_type": artist.artist_type,
+        "regions": sorted(artist.voivodeships.values_list("voivodeship", flat=True)),
+        # T52 (catalog): age groups, topics and forms; a price (whole zł) and a duration per offer.
+        "age_groups": sorted(artist.audiences.values_list("audience", flat=True)),
+        "topics": [
+            {"slug": e.slug, "name": e.name} for e in dictionaries.entries_of(artist, "topic")
+        ],
+        "forms": [
+            {"slug": e.slug, "name": e.name} for e in dictionaries.entries_of(artist, "form")
+        ],
+        "offers": [
+            {
+                "title": o.title,
+                "description": o.description,
+                "price_note": item.price_note,
+                "tags": list(item.tags),
+                "price_pln": o.price_pln or None,
+                "duration_minutes": o.duration_minutes,
+            }
+            for o, item in zip(offers, _items_of(offers), strict=True)
+        ],
+        "materials": [{"id": m.pk, "alt": m.alt_text} for m in shown],
+    }
+
+
+def page_from_data(slug: str, data: dict, theme: str, shown) -> PageContent:
+    """The page of a stored copy. `shown` are the materials that may be shown now."""
+    alts = {item["id"]: item["alt"] for item in data["materials"]}
+    photos, videos = _media_items(shown, data["name"], alts)
+    return PageContent(
+        slug=slug,
+        hero=Hero(name=data["name"], city=data["city"]),
+        offers=[
+            OfferItem(o["title"], o["description"], o["price_note"], tuple(o["tags"]))
+            for o in data["offers"]
+        ],
+        videos=videos,
+        photos=photos,
+        theme=theme,
+        # Missing in copies stored before T39: filled by the next "Opublikuj zmiany".
+        artist_type=data.get("artist_type", ""),
+        regions=tuple(data.get("regions", ())),
     )

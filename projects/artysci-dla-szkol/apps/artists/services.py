@@ -21,6 +21,7 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.accounts import services as accounts
 from apps.analytics import services as analytics
+from apps.catalog import services as catalog
 from apps.core import media, uploads
 from apps.core.logs import pseudonymise_user
 from apps.core.regions import Voivodeship
@@ -180,7 +181,8 @@ def _clean(data) -> Basics:
 
 def save_basics(user, data) -> Artist:
     """Store step 1 for the artist of `user`, all or nothing. `data` has ``artist_type``,
-    ``name``, ``city``, ``voivodeships`` and ``audiences`` (lists of choice values).
+    ``name``, ``city``, ``voivodeships`` and ``audiences`` (lists of choice values), and
+    optionally ``topics`` and ``forms`` (catalog entries).
 
     Raises `InvalidBasics` (nothing saved) for a missing or unknown value and
     `Artist.DoesNotExist` if `user` is not an artist. The name goes through `rename_artist()`,
@@ -195,6 +197,14 @@ def save_basics(user, data) -> Artist:
         artist.save(update_fields=["artist_type", "city"])
         _replace(artist.voivodeships, "voivodeship", basics.voivodeships)
         _replace(artist.audiences, "audience", basics.audiences)
+        # Optional dictionaries (US-4.6): only the keys present are written, in the same
+        # transaction, so a refused entry leaves nothing changed.
+        for kind, key in ((catalog.EntryKind.TOPIC, "topics"), (catalog.EntryKind.FORM, "forms")):
+            if key in data:
+                try:
+                    catalog.set_artist_entries(artist, kind, data[key])
+                except catalog.EntryError as error:
+                    raise InvalidBasics(key) from error
     artist.refresh_from_db()
     profile_logger.info(
         "artist basics saved",
@@ -520,7 +530,47 @@ def seed_artists() -> int:
         if number == SEED_REPERTOIRE and not has_offers(artist):
             for data in _seed_repertoire():
                 create_offer(artist, data)
+        if number != SEED_EMPTY_BASICS:
+            _seed_catalog_entries(artist, number)
     return created
+
+
+# Fixed (not random) catalog choice per seed artist: slugs of the starting entries (T50/#203).
+SEED_TOPICS = {
+    1: ("uzaleznienia", "emocje"),
+    2: ("hejt",),
+    3: ("bezpieczenstwo", "hejt", "emocje"),
+    4: ("ekologia",),
+    5: ("emocje", "ekologia"),
+    6: ("uzaleznienia", "bezpieczenstwo"),
+    7: ("hejt", "ekologia", "emocje"),
+    8: ("bezpieczenstwo",),
+    9: ("uzaleznienia", "ekologia"),
+}
+SEED_FORMS = {
+    1: ("spektakl", "warsztaty"),
+    2: ("warsztaty",),
+    3: ("spektakl",),
+    4: ("pokaz", "warsztaty"),
+    5: ("warsztaty",),
+    6: ("spektakl", "pokaz"),
+    7: ("pokaz",),
+    8: ("warsztaty", "spektakl"),
+    9: ("spektakl",),
+}
+
+
+def _seed_catalog_entries(artist, number: int) -> None:
+    """Give a seed artist its topics and forms, only when it has none of either (D102: never
+    overwrite what the artist changed)."""
+    if catalog.ArtistEntry.objects.filter(artist=artist).exists():
+        return
+    for kind, table in (
+        (catalog.EntryKind.TOPIC, SEED_TOPICS),
+        (catalog.EntryKind.FORM, SEED_FORMS),
+    ):
+        entries = [e for e in catalog.active_entries(kind) if e.slug in table.get(number, ())]
+        catalog.set_artist_entries(artist, kind, entries)
 
 
 SEED_EMPTY_BASICS = accounts.ARTIST_COUNT  # artysta10 keeps empty basics (wizard demo)

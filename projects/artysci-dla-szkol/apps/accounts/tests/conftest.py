@@ -59,7 +59,11 @@ def login_jobs(queue) -> list[dict]:
 
 
 def run_worker() -> None:
-    asyncio.run(app.run_worker_async(wait=False, install_signal_handlers=False))
+    # No LISTEN/NOTIFY: the in-memory connector cannot notify from a job that defers another
+    # (the login job defers the outbox send on commit).
+    asyncio.run(
+        app.run_worker_async(wait=False, install_signal_handlers=False, listen_notify=False)
+    )
 
 
 # --- one account per role (US-1.5) -----------------------------------------------------------

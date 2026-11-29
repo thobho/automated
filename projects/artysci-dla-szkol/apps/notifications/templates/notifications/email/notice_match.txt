@@ -1,0 +1,1 @@
+{% extends "notifications/email/base.txt" %}{% load i18n %}{% block body %}{% translate "W serwisie pojawiło się ogłoszenie placówki, które pasuje do Twojego profilu." %}{% endblock %}{% block reason %}{% translate "Dostajesz tę wiadomość, bo ogłoszenie pasuje do Twojego profilu. Możesz ją wyłączyć w ustawieniach konta." %}{% endblock %}

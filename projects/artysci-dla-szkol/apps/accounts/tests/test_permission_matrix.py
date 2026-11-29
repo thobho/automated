@@ -30,15 +30,27 @@ ARGUMENTS = {
     "artists:offer_delete": {"offer_id": 999999},
     "artists:offer_move": {"offer_id": 999999},
     "artists:material_delete": {"material_id": 999999},
+    "artists:material_alt_text": {"material_id": 999999},
     "artists:frame_delete": {"frame_id": 999999},
     "artists:upload_chunk": {"session_id": "00000000-0000-4000-8000-000000000000"},
     "artists:upload_complete": {"session_id": "00000000-0000-4000-8000-000000000000"},
     "artists:website_import_status": {"import_id": 999999},
+    "profiles:public": {"slug": "nie-ma-takiej"},
+    "profiles:shared_preview": {"token": "nie-ma-takiego"},
+    "inquiries:new": {"slug": "nie-ma-takiej"},
+    "inquiries:detail": {"inquiry_id": 999999},
+    "inquiries:send": {"inquiry_id": 999999},
+    "inquiries:sent": {"inquiry_id": 999999},
+    "inquiries:received": {"inquiry_id": 999999},
 }
 
 #: URL name -> expected answer for (anonymous, artist, institution, admin)
 MATRIX = {
     "core:home": ("200", "200", "200", "200"),
+    "core:robots": ("200", "200", "200", "200"),  # public by design
+    "catalog:list": ("200", "200", "200", "200"),  # public by design: published artists only
+    "notices:new": ("200", "200", "200", "200"),  # placeholder until US-6.1, public, GET only
+    "profiles:sitemap": ("200", "200", "200", "200"),  # public by design: published pages only
     "core:private-media": ("404", "404", "404", "404"),  # signed token is the permission
     "trust:terms": ("200", "200", "200", "200"),
     "trust:privacy": ("200", "200", "200", "200"),
@@ -76,6 +88,7 @@ MATRIX = {
     "artists:materials_pdfs": ("login", "405", "403", "403"),  # POST only
     "artists:materials_link": ("login", "405", "403", "403"),  # POST only
     "artists:material_delete": ("login", "405", "403", "403"),  # POST only
+    "artists:material_alt_text": ("login", "405", "403", "403"),  # POST only
     "artists:frame_delete": ("login", "405", "403", "403"),  # POST only
     "artists:upload_create": ("login", "405", "403", "403"),  # POST only
     "artists:upload_chunk": ("login", "home", "403", "403"),  # GET = offset, POST = chunk
@@ -87,9 +100,26 @@ MATRIX = {
     "profiles:generation_status": ("login", "200", "403", "403"),
     "profiles:generation_start": ("login", "405", "403", "403"),  # POST only
     "profiles:gaps": ("login", "200", "403", "403"),
+    "profiles:publication": ("login", "200", "403", "403"),
+    "profiles:withdraw_confirm": ("login", "200", "403", "403"),
+    "profiles:publish": ("login", "405", "403", "403"),  # POST only
+    "profiles:publish_changes": ("login", "405", "403", "403"),  # POST only
+    "profiles:withdraw": ("login", "405", "403", "403"),  # POST only
+    "profiles:public": ("404", "404", "404", "404"),  # public by design; unknown slug = 404
+    "profiles:preview_link_create": ("login", "405", "403", "403"),  # POST only
+    "profiles:preview_link_revoke": ("login", "405", "403", "403"),  # POST only
+    "profiles:shared_preview": ("404", "404", "404", "404"),  # no login; unknown token = 404
     "institutions:register": ("200", "200", "200", "200"),
     "institutions:rspo_suggestions": ("200", "200", "200", "200"),
     "institutions:start": ("login", "403", "200", "403"),
+    # the form is open to visitors (their values are kept for login); unknown slug = 404
+    "inquiries:new": ("404", "403", "404", "403"),
+    "inquiries:detail": ("login", "403", "404", "403"),  # unknown id (or foreign draft) = 404
+    # US-5.2: no artysta in the query = "choose at least one" page (400); open to visitors
+    "inquiries:new_many": ("400", "403", "400", "403"),
+    "inquiries:send": ("login", "403", "405", "403"),  # POST only
+    "inquiries:sent": ("login", "403", "404", "403"),  # contacts: own institution only, else 404
+    "inquiries:received": ("login", "404", "403", "403"),  # recipient artist only, else 404
 }
 
 

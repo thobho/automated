@@ -4,17 +4,25 @@ There is no id in the URLs: an artist only ever sees the status of their own lat
 """
 
 from django.contrib import messages
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
-from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET, require_http_methods, require_POST
+from django.views.decorators.cache import cache_control, never_cache
+from django.views.decorators.http import (
+    require_GET,
+    require_http_methods,
+    require_POST,
+    require_safe,
+)
+from django.views.defaults import page_not_found
 
 from apps.accounts.permissions import role_required
 from apps.artists import services as artist_services
+from apps.artists.models import PublicationStatus
 from apps.quality.models import Generation
 
-from . import completeness, pages, sections, services
+from . import completeness, pages, previews, publication, sections, seo, services
 from . import generation as generations
 from .models import PageVersion
 from .themes import Theme
@@ -211,3 +219,158 @@ def theme(request):
     else:
         messages.success(request, _("Zapisaliśmy motyw strony."))
     return redirect("profiles:preview")
+
+
+# --- publication (US-2.8) ------------------------------------------------------------------------
+
+
+def _public_url(artist) -> str:
+    """The stable absolute address of the published page (SITE_URL, T39)."""
+    return f"{seo.site_url()}{reverse('profiles:public', args=[artist.slug])}"
+
+
+def _publication_response(request, *, new_link_url="", status=200):
+    artist = artist_services.artist_for(request.user)
+    published = artist.publication_status == PublicationStatus.PUBLISHED
+    context = {
+        "artist": artist,
+        "public_url": _public_url(artist) if published and artist.slug else "",
+        "blockers": publication.publication_blockers(artist),
+        "unpublished_changes": publication.has_unpublished_changes(artist),
+        "materials_hidden": publication.materials_hidden(artist),
+        "preview_links": previews.active_links(artist),
+        "preview_links_max": previews.MAX_ACTIVE,
+        "preview_links_open": artist.publication_status != PublicationStatus.WITHDRAWN,
+        "new_link_url": new_link_url,
+    }
+    return render(request, "profiles/publication.html", context, status=status)
+
+
+@never_cache
+@require_http_methods(["GET", "HEAD"])
+@role_required("artist")
+def publication_page(request):
+    return _publication_response(request)
+
+
+# The new link is shown in the answer to the POST itself: the token is never stored (no session,
+# no redirect URL), so it is visible exactly once. `never_cache` sends `no-store`.
+@never_cache
+@role_required("artist")
+@require_POST
+def preview_link_create(request):
+    artist = artist_services.artist_for(request.user)
+    try:
+        _link, token = previews.create_link(artist)
+    except previews.PreviewRefused as exc:
+        messages.error(request, exc.message)
+        return redirect("profiles:publication")
+    url = seo.absolute_url(reverse("profiles:shared_preview", args=[token]))
+    response = _publication_response(request, new_link_url=url)
+    response["Referrer-Policy"] = "no-referrer"
+    return response
+
+
+@never_cache
+@role_required("artist")
+@require_POST
+def preview_link_revoke(request):
+    artist = artist_services.artist_for(request.user)
+    if previews.revoke_link(artist, request.POST.get("link", "")):
+        messages.success(request, _("Link do podglądu został odwołany i już nie działa."))
+    else:
+        messages.error(request, _("Nie ma takiego aktywnego linku."))
+    return redirect("profiles:publication")
+
+
+def _private_headers(response):
+    response["X-Robots-Tag"] = "noindex, nofollow"
+    response["Cache-Control"] = "no-store"
+    response["Referrer-Policy"] = "no-referrer"  # the token must not leave in a Referer header
+    return response
+
+
+@require_safe
+def shared_preview(request, token):
+    """`/podglad/<token>/`: the read-only preview for anyone with the link (US-3.7). Unknown,
+    expired, revoked and malformed tokens get one and the same 404 page."""
+    opened = previews.open_preview(token, request.META.get("REMOTE_ADDR", ""))
+    if opened.outcome is previews.Outcome.LIMITED:
+        response = render(request, "profiles/preview_limited.html", status=429)
+    elif opened.outcome is previews.Outcome.NOT_FOUND:
+        # The site's own 404 page, as for an unknown address: nothing to tell the cases apart.
+        response = page_not_found(request, Http404())
+    else:
+        context = {"content": opened.page, "noindex": True, "shared_preview": True}
+        response = render(request, "profiles/page.html", context)
+    return _private_headers(response)
+
+
+@never_cache
+@require_http_methods(["GET", "HEAD"])
+@role_required("artist")
+def withdraw_confirm(request):
+    """Asks before the page is taken down; the action itself is the POST below."""
+    artist = artist_services.artist_for(request.user)
+    return render(request, "profiles/withdraw_confirm.html", {"artist": artist})
+
+
+def _run(request, action, success):
+    artist = artist_services.artist_for(request.user)
+    try:
+        action(artist)
+    except publication.PublicationRefused as exc:
+        messages.error(request, exc.message)
+    else:
+        messages.success(request, success)
+    return redirect("profiles:publication")
+
+
+@never_cache
+@role_required("artist")
+@require_POST
+def publish(request):
+    return _run(
+        request,
+        lambda artist: publication.publish(artist, actor=request.user),
+        _("Strona jest opublikowana."),
+    )
+
+
+@never_cache
+@role_required("artist")
+@require_POST
+def publish_changes(request):
+    return _run(request, publication.update_published, _("Opublikowaliśmy zmiany."))
+
+
+@never_cache
+@role_required("artist")
+@require_POST
+def withdraw(request):
+    return _run(
+        request,
+        lambda artist: publication.withdraw(artist, actor=request.user),
+        _("Strona została wycofana i nie jest już dostępna."),
+    )
+
+
+# `no-cache`: a cache may keep the page but must ask the server first, so a withdrawal is seen
+# at once. A draft, withdrawn or unknown slug gives the same 404.
+@cache_control(no_cache=True)
+@require_safe
+def public_page(request, slug):
+    content = publication.public_page(slug)
+    if content is None:
+        raise Http404
+    context = {"content": content, "noindex": False, "meta": seo.page_meta(content)}
+    return render(request, "profiles/page.html", context)
+
+
+# Revalidated on every request, so a withdrawn page is gone from the sitemap at once.
+@cache_control(public=True, no_cache=True)
+@require_safe
+def sitemap(request):
+    """`/sitemap.xml`: the published pages only."""
+    xml = seo.sitemap_xml(publication.sitemap_entries())
+    return HttpResponse(xml, content_type="application/xml; charset=utf-8")

@@ -5,6 +5,8 @@ recorded, so personal data cannot slip in through a free-form property. Never ad
 that carry e-mails, names, free text or IPs; use ids, counts, enums and durations.
 """
 
+_FILTERS = {"wojewodztwo", "rodzaj", "wiek", "tematyka", "forma", "cena_max", "czas_max"}
+
 EVENT_CATALOG: dict[str, frozenset[str]] = {
     "artist_registered": frozenset({"source"}),
     "institution_registered": frozenset({"institution_type", "rspo_matched", "linked_existing"}),
@@ -14,11 +16,18 @@ EVENT_CATALOG: dict[str, frozenset[str]] = {
     "website_import_started": frozenset(),
     "website_import_finished": frozenset({"status", "page_count", "photo_count", "duration_ms"}),
     "profile_generated": frozenset({"duration_ms", "attempt"}),
-    "profile_published": frozenset({"profile_id"}),
+    # US-2.8: ids and a whole-number percentage only, no name or slug.
+    "profile_published": frozenset({"profile_id", "completeness_percent"}),
+    "profile_withdrawn": frozenset({"profile_id"}),
     "inquiry_sent": frozenset({"inquiry_id", "artist_count"}),
     "inquiry_answered": frozenset({"inquiry_id", "response_hours", "answer"}),
     "offer_accepted": frozenset({"inquiry_id", "response_hours"}),
     "performance_confirmed": frozenset({"inquiry_id"}),
+    # US-4.2: closed-list filter values and whole numbers only, never free text.
+    # US-4.3: a flag and a word count for the typed text, never the text.
+    "catalog_searched": frozenset(_FILTERS | {"result_count", "page", "text_query", "word_count"}),
+    "catalog_no_results": frozenset(_FILTERS),
+    "catalog_notice_cta_clicked": frozenset(_FILTERS),
     "notice_published": frozenset({"notice_id"}),
     "notice_applied": frozenset({"notice_id"}),
 }

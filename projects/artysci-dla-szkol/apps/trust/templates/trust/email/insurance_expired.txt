@@ -1,8 +1,3 @@
-{% load i18n %}{% autoescape off %}{% translate "Dzień dobry," %}
+{% extends "notifications/email/base.txt" %}{% load i18n %}{% block body %}{% blocktranslate with date=valid_until|date:"j E Y" %}Twoje oświadczenie o ubezpieczeniu OC w serwisie Artyści dla szkół było ważne do {{ date }}. Nie pokazujemy go już wśród Twoich oświadczeń.{% endblocktranslate %}
 
-{% blocktranslate with date=valid_until|date:"j E Y" %}Twoje oświadczenie o ubezpieczeniu OC w serwisie Artyści dla szkół było ważne do {{ date }}. Nie pokazujemy go już wśród Twoich oświadczeń.{% endblocktranslate %}
-
-{% translate "Jeśli masz nową polisę, zaloguj się i złóż oświadczenie ponownie w kreatorze profilu, w kroku „Oświadczenia”." %}
-
-{% translate "To wiadomość automatyczna, wysyłamy ją jeden raz." %}
-{% endautoescape %}
+{% translate "Jeśli masz nową polisę, złóż oświadczenie ponownie w kreatorze profilu, w kroku „Oświadczenia”." %}{% endblock %}{% block reason %}{% translate "Dostajesz tę wiadomość, bo Twoje oświadczenie o ubezpieczeniu OC wygasło. Wysyłamy ją jeden raz." %}{% endblock %}

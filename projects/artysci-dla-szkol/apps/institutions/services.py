@@ -21,6 +21,7 @@ import logging
 import re
 from dataclasses import dataclass
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils import timezone
@@ -28,6 +29,8 @@ from django.utils import timezone
 from apps.accounts import services as accounts
 from apps.analytics import services as analytics
 from apps.core.logs import pseudonymise_user
+from apps.notifications.models import Kind
+from apps.notifications.services import notify
 from apps.trust import services as trust
 from apps.trust.errors import NoPublishedVersion
 
@@ -265,9 +268,11 @@ def register_institution(
     *,
     rspo_number: int | None = None,
     link_base: str,
+    next_path: str = "",
 ) -> Registration:
     """Register an institution account and send the login e-mail. See the module docstring.
-    `rspo_number` must be an existing `RspoEntry` (the form checks it)."""
+    `rspo_number` must be an existing `RspoEntry` (the form checks it). `next_path` is a local
+    path the e-mailed link leads to (default for a new account: the start page)."""
     if not documents_published():
         logger.warning(
             "registration refused, no published legal documents",
@@ -283,7 +288,6 @@ def register_institution(
     except NoPublishedVersion:  # withdrawn between the check and the insert
         return Registration.UNAVAILABLE
 
-    next_path = ""
     if result is not None:
         member, linked = result
         analytics.track(
@@ -301,7 +305,7 @@ def register_institution(
                 "user": pseudonymise_user(member.user_id),
             },
         )
-        next_path = reverse("institutions:start")
+        next_path = next_path or reverse("institutions:start")
     else:
         logger.info("registration for an existing address", extra={"event": "registration_exists"})
     if not accounts.request_login(email, client_ip, link_base=link_base, next_path=next_path):
@@ -546,7 +550,23 @@ def verify(institution: Institution, method: str, *, by=None, now=None) -> bool:
     verification_logger.info(
         "institution %s verified (method %s)", institution.pk, method.value, extra=extra
     )
+    _notify_verified(institution)
     return True
+
+
+def _notify_verified(institution: Institution) -> None:
+    """Catalog type 2: one "Placówka zweryfikowana" e-mail per member with a confirmed address.
+    The event key holds the member too, so a repeated run sends nothing more."""
+    members = institution.members.select_related("user").filter(
+        user__is_active=True, user__email_confirmed_at__isnull=False
+    )
+    for member in members:
+        notify(
+            Kind.INSTITUTION_VERIFIED,
+            f"institution_verified:{institution.pk}:{member.user_id}",
+            member.user,
+            {"cta_url": f"{settings.SITE_URL}{reverse('institutions:start')}"},
+        )
 
 
 def approve(institutions, by) -> int:

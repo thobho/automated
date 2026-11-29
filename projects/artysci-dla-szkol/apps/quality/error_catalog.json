@@ -1,0 +1,131 @@
+{
+  "format": "error-catalog/1",
+  "errors": [
+    {
+      "code": "jezyk-procesu",
+      "name": "Język procesu",
+      "description": "Tekst strony mówi o materiałach źródłowych („na podstawie przesłanych materiałów”) zamiast o artyście.",
+      "found": "2026-11-18",
+      "handling": {"kind": "validator_rule", "rule": "RULE_PHRASES"},
+      "cases": [
+        {
+          "kind": "validator",
+          "package": "gliniane-ludki",
+          "fixture": "jezyk-procesu/gliniane-ludki.json"
+        }
+      ]
+    },
+    {
+      "code": "fakt-z-nawiasem",
+      "name": "Fakt z nawiasem",
+      "description": "Wartość lub etykieta faktu zawiera nawias, czyli dopisek zamiast krótkiej informacji.",
+      "found": "2026-11-18",
+      "handling": {"kind": "validator_rule", "rule": "RULE_FACTS"},
+      "cases": [
+        {
+          "kind": "validator",
+          "package": "gliniane-ludki",
+          "fixture": "fakt-z-nawiasem/gliniane-ludki.json"
+        }
+      ]
+    },
+    {
+      "code": "opinia-ucznia",
+      "name": "Opinia ucznia",
+      "description": "Opinia przypisana dziecku lub uczniowi (wymyślona albo z materiałów). Dozwolone są tylko opinie dorosłych i instytucji.",
+      "found": "2026-11-26",
+      "handling": {"kind": "validator_rule", "rule": "RULE_PUPIL", "anchor": "opinia-ucznia"},
+      "cases": [
+        {
+          "kind": "validator",
+          "package": "gliniane-ludki",
+          "fixture": "opinia-ucznia/gliniane-ludki.json"
+        }
+      ]
+    },
+    {
+      "code": "liczba-spoza-zrodel",
+      "name": "Liczba spoza materiałów",
+      "description": "Liczba, której nie ma w materiałach: wyliczona przez generator albo wymyślona (np. „ponad 10 000 widzów” z „200 pokazów”).",
+      "found": "2026-11-26",
+      "handling": {"kind": "validator_rule", "rule": "RULE_NUMBERS", "anchor": "liczba-spoza-zrodel"},
+      "cases": [
+        {
+          "kind": "validator",
+          "package": "gliniane-ludki",
+          "fixture": "liczba-spoza-zrodel/gliniane-ludki.json"
+        }
+      ]
+    },
+    {
+      "code": "szacunek-bez-zastrzezenia",
+      "name": "Szacunek podany jako fakt",
+      "description": "Źródło podaje liczbę z zastrzeżeniem („około”, „ponad”), a strona pisze ją dokładnie. Zastrzeżenie zostaje albo twierdzenie wypada.",
+      "found": "2026-11-26",
+      "handling": {"kind": "validator_rule", "rule": "RULE_HEDGE", "anchor": "szacunek-bez-zastrzezenia"},
+      "cases": [
+        {
+          "kind": "validator",
+          "package": "gliniane-ludki",
+          "fixture": "szacunek-bez-zastrzezenia/gliniane-ludki.json"
+        }
+      ]
+    },
+    {
+      "code": "opinia-nie-doslownie",
+      "name": "Opinia nie dosłownie",
+      "description": "Opinia na stronie nie jest cytatem dosłownie z materiałów: przerobiona, skrócona albo wymyślona.",
+      "found": "2026-11-27",
+      "handling": {"kind": "validator_rule", "rule": "RULE_QUOTES"},
+      "cases": [
+        {
+          "kind": "validator",
+          "package": "gliniane-ludki",
+          "fixture": "opinia-nie-doslownie/gliniane-ludki.json"
+        }
+      ]
+    },
+    {
+      "code": "media-spoza-materialow",
+      "name": "Zdjęcie lub film spoza materiałów",
+      "description": "Strona używa zdjęcia, filmu, materiału, oferty lub linku, których nie ma wśród materiałów artysty.",
+      "found": "2026-11-27",
+      "handling": {"kind": "validator_rule", "rule": "RULE_MEDIA"},
+      "cases": [
+        {
+          "kind": "validator",
+          "package": "gliniane-ludki",
+          "fixture": "media-spoza-materialow/gliniane-ludki.json"
+        }
+      ]
+    },
+    {
+      "code": "obietnica-gwarancji",
+      "name": "Dodana obietnica",
+      "description": "Tekst obiecuje coś, czego nie ma w materiałach („gwarantujemy”, „bez ryzyka”, „na pewno się spodoba”).",
+      "found": "2026-11-27",
+      "handling": {"kind": "validator_rule", "rule": "RULE_PHRASES"},
+      "cases": [
+        {
+          "kind": "validator",
+          "package": "gliniane-ludki",
+          "fixture": "obietnica-gwarancji/gliniane-ludki.json"
+        }
+      ]
+    },
+    {
+      "code": "przekroczony-limit-dlugosci",
+      "name": "Przekroczony limit długości",
+      "description": "Pole strony jest dłuższe niż dozwolony limit znaków (np. nagłówek powyżej 70 znaków).",
+      "found": "2026-11-27",
+      "handling": {"kind": "validator_rule", "rule": "RULE_LENGTHS"},
+      "cases": [
+        {
+          "kind": "validator",
+          "package": "gliniane-ludki",
+          "fixture": "przekroczony-limit-dlugosci/gliniane-ludki.json"
+        }
+      ]
+    }
+  ]
+}

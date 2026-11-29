@@ -249,3 +249,37 @@ def test_badge_tag_renders_nothing_for_none():
 
 def test_rows_fixture_is_synthetic():
     assert all(str(row[0]).startswith("99") for row in ROWS)
+
+
+# --- notification: catalog type 2 --------------------------------------------------------------
+
+
+def test_verified_members_get_exactly_one_email_even_when_verification_runs_twice():
+    from django.core import mail
+
+    from apps.core.testing import deliver_outbox
+    from apps.notifications.models import OutboxEmail
+
+    first, institution = make_member("jeden@sp5.example.invalid", confirmed=True)
+    second = get_user_model().objects.create_user(email="dwa@gmail.example.invalid")
+    accounts.confirm_email(second)
+    InstitutionMember.objects.create(user=second, institution=institution, function="teacher")
+    unconfirmed = get_user_model().objects.create_user(email="trzy@gmail.example.invalid")
+    InstitutionMember.objects.create(user=unconfirmed, institution=institution, function="other")
+    institution.refresh_from_db()
+    OutboxEmail.objects.all().delete()  # the confirmation above may already have verified it
+    Institution.objects.filter(pk=institution.pk).update(verification_status="unverified")
+    institution.refresh_from_db()
+
+    assert services.verify(institution, "manual")
+    assert not services.verify(institution, "manual")
+    assert not services.verify(institution, "domain")
+
+    sent = OutboxEmail.objects.filter(kind="institution_verified")
+    assert sent.count() == 2
+    assert {s.user_id for s in sent} == {first.pk, second.pk}
+    deliver_outbox()
+    assert len(mail.outbox) == 2
+    message = mail.outbox[0]
+    assert message.subject == "Placówka zweryfikowana"
+    assert message.body.count("http") == 1 and len(message.alternatives) == 1
