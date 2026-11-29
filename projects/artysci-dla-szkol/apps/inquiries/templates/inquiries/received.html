@@ -4,8 +4,11 @@
 {% block title %}{% translate "Zapytanie od placówki" %} – {% translate "Artyści dla szkół" %}{% endblock %}
 
 {% block content %}
+  <p><a href="{% url 'inquiries:inbox' %}">{% translate "← Wszystkie zapytania" %}</a></p>
   <h1>{% translate "Zapytanie od placówki" %}</h1>
-  <p>{{ inquiry.institution.name }}, {{ inquiry.institution.locality }}</p>
+  <p>{{ institution.name }}, {{ institution.locality }}</p>
+  <p id="verification">{% if institution.verification_status == "verified" %}{% translate "Placówka zweryfikowana" %}{% else %}{% translate "Placówka niezweryfikowana" %}{% endif %}</p>
+  <p id="recipient-status">{% translate "Status" %}: {{ recipient.get_status_display }}</p>
   <p id="recipient-count">{% blocktranslate count n=artist_count %}To zapytanie dostałeś tylko Ty.{% plural %}To samo zapytanie dostało {{ n }} artystów (w tym Ty).{% endblocktranslate %}</p>
   {% include "inquiries/_details.html" %}
   <p>{% translate "Odpowiadanie na zapytania pojawi się wkrótce." %}</p>

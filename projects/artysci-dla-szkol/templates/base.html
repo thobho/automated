@@ -18,6 +18,9 @@
     <nav aria-label="{% translate 'Konto' %}">
       <a href="{% url 'catalog:list' %}">{% translate "Artyści" %}</a>
       {% if user.is_authenticated %}
+        {% if inbox_unread is not None %}
+          <a href="{% url 'inquiries:inbox' %}" id="inbox-link">{% translate "Zapytania" %}{% if inbox_unread %} <span id="inbox-unread">({% blocktranslate count n=inbox_unread %}{{ n }} nowe{% plural %}{{ n }} nowych{% endblocktranslate %})</span>{% endif %}</a>
+        {% endif %}
         <a href="{% url 'accounts:settings' %}">{% translate "Ustawienia konta" %}</a>
         {# Logout is POST-only (CSRF-protected); the server ends the session. #}
         <form method="post" action="{% url 'accounts:logout' %}">
