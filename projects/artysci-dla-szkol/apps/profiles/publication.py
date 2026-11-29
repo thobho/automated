@@ -25,13 +25,17 @@ import unicodedata
 from dataclasses import dataclass
 from datetime import datetime
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.analytics import services as analytics
 from apps.artists.models import Artist, PublicationStatus
 from apps.catalog import listing
+from apps.notifications.models import Kind
+from apps.notifications.services import notify
 from apps.trust import services as trust
 
 from . import completeness, pages
@@ -247,7 +251,33 @@ def publish(artist: Artist, actor=None) -> Artist:
         listing.sync(artist, refresh_completeness=True)
         props = {"profile_id": artist.pk, "completeness_percent": completeness_percent(artist)}
         analytics.track("profile_published", actor=actor, obj=artist, **props)
+        _notify(artist, withdrawn=False, at=artist.published_at)
     return artist
+
+
+def _notify(artist: Artist, *, withdrawn: bool, at: datetime) -> None:
+    """Catalog type 4: one e-mail per publication or withdrawal. The event key holds the moment,
+    so a republication after a withdrawal is a new event and a repeated call is not."""
+    user = artist.user
+    if not user.is_active:
+        return
+    if withdrawn:
+        subject, kind_key = _("Strona została wycofana"), "withdrawn"
+        url = reverse("profiles:publication")
+    else:
+        subject, kind_key = _("Strona została opublikowana"), "published"
+        url = reverse("profiles:public", kwargs={"slug": artist.slug})
+    notify(
+        Kind.PROFILE_PUBLISHED,
+        f"profile_{kind_key}:{artist.pk}:{at.isoformat()}",
+        user,
+        {
+            "subject": str(subject),
+            "cta_url": f"{settings.SITE_URL}{url}",
+            "cta_label": _("Zobacz stronę") if not withdrawn else _("Przejdź do publikacji"),
+            "withdrawn": withdrawn,
+        },
+    )
 
 
 def update_published(artist: Artist) -> Artist:
@@ -274,6 +304,7 @@ def withdraw(artist: Artist, actor=None) -> Artist:
         PublishedPage.objects.filter(artist=artist).delete()
         listing.remove(artist)
         analytics.track("profile_withdrawn", actor=actor, obj=artist, profile_id=artist.pk)
+        _notify(artist, withdrawn=True, at=artist.withdrawn_at)
     return artist
 
 

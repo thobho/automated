@@ -806,3 +806,30 @@ def test_one_artist_cannot_publish_or_withdraw_another():
 def test_publication_pages_need_login():
     for name in ("profiles:publication", "profiles:withdraw_confirm"):
         assert Client().get(reverse(name)).status_code in (302, 403, 404)
+
+
+# --- notification: catalog type 4 --------------------------------------------------------------
+
+
+def test_publish_and_withdraw_send_one_email_each_and_republication_is_a_new_event():
+    from apps.core.testing import deliver_outbox
+    from apps.notifications.models import OutboxEmail
+
+    artist = make_ready()
+    publication.publish(artist)
+    with pytest.raises(publication.PublicationRefused):
+        publication.publish(artist)  # a repeated call changes and sends nothing
+    publication.withdraw(artist)
+    publication.publish(artist)
+    sent = list(OutboxEmail.objects.filter(kind="profile_published").order_by("pk"))
+    assert [s.subject for s in sent] == [
+        "Strona została opublikowana",
+        "Strona została wycofana",
+        "Strona została opublikowana",
+    ]
+    assert len({s.event_key for s in sent}) == 3
+    assert all(s.user_id == artist.user_id for s in sent)
+    artist.refresh_from_db()
+    assert f"/artysci/{artist.slug}/" in sent[0].html_body
+    assert "wycofana" in sent[1].body
+    assert deliver_outbox() == 3

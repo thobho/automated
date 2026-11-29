@@ -30,13 +30,11 @@ from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
-from django.utils.translation import gettext
 
 from apps.core import jobs
 from apps.core.logs import pseudonymise_user
 from apps.notifications.models import Kind, OutboxEmail
-from apps.notifications.rendering import render_email
-from apps.notifications.services import queue_email
+from apps.notifications.services import notify
 
 from . import signals, throttling
 from .managers import normalize_email_address
@@ -200,17 +198,16 @@ def send_login_email(user_id: int, link_base: str, next_path: str = "", *, now=N
     # a retried job starts clean. The event key is the challenge, so one challenge = one e-mail.
     with transaction.atomic():
         challenge, token, code = create_challenge(user, now=now)
-        subject, text, html = render_email(
-            "accounts/email/login",
+        notify(
+            Kind.LOGIN_CODE,
+            f"login:{challenge.pk}",
+            user,
             {
-                "subject": gettext("Logowanie do serwisu Artyści dla szkół"),
                 "cta_url": login_link(link_base, token, next_path),
-                "cta_label": gettext("Zaloguj się"),
                 "code": code,
                 "minutes": settings.LOGIN_CHALLENGE_TTL // 60,
             },
         )
-        queue_email(f"login:{challenge.pk}", Kind.LOGIN_CODE, user, subject, text, html)
     _log("login e-mail queued", "login_email_sent", user)
     return True
 
@@ -413,16 +410,11 @@ def email_change_link(link_base: str, token: str) -> str:
 
 def _queue_change_notice(user, change_id: int, link_base: str) -> None:
     """Notice to the current address; its button leads to the account settings."""
-    subject, text, html = render_email(
-        "accounts/email/email_change_notice",
-        {
-            "subject": gettext("Prośba o zmianę adresu e-mail"),
-            "cta_url": f"{link_base.rstrip('/')}{reverse('accounts:settings')}",
-            "cta_label": gettext("Przejdź do ustawień konta"),
-        },
-    )
-    queue_email(
-        f"email_change_notice:{change_id}", Kind.EMAIL_CHANGE_NOTICE, user, subject, text, html
+    notify(
+        Kind.EMAIL_CHANGE_NOTICE,
+        f"email_change_notice:{change_id}",
+        user,
+        {"cta_url": f"{link_base.rstrip('/')}{reverse('accounts:settings')}"},
     )
 
 
@@ -454,18 +446,15 @@ def send_email_change_email(change_id: int, link_base: str, *, now=None) -> bool
         )
         if not updated:  # replaced while this job ran
             return False
-        subject, text, html = render_email(
-            "accounts/email/email_change",
+        notify(
+            Kind.EMAIL_CHANGE,
+            f"email_change:{change.pk}",
+            change.new_email,
             {
-                "subject": gettext("Potwierdź nowy adres e-mail"),
                 "cta_url": email_change_link(link_base, token),
-                "cta_label": gettext("Potwierdź adres e-mail"),
                 "code": code,
                 "minutes": settings.LOGIN_CHALLENGE_TTL // 60,
             },
-        )
-        queue_email(
-            f"email_change:{change.pk}", Kind.EMAIL_CHANGE, change.new_email, subject, text, html
         )
         _queue_change_notice(change.user, change.pk, link_base)
     _log("e-mail change e-mails queued", "email_change_email_sent", change.user)

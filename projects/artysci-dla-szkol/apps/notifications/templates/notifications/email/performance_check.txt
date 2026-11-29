@@ -1,0 +1,1 @@
+{% extends "notifications/email/base.txt" %}{% load i18n %}{% block body %}{% translate "Termin uzgodnionego występu minął. Potwierdź w serwisie, czy występ się odbył." %}{% endblock %}{% block reason %}{% translate "Dostajesz tę wiadomość, bo termin uzgodnionego występu minął. Jest niezbędna do działania zapytań." %}{% endblock %}

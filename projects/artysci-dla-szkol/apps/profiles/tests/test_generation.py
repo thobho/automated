@@ -191,3 +191,36 @@ def test_logs_hold_no_email_token_prompt_or_reply(artist, client, caplog):
     assert logged
     for secret in (SITE_EMAIL, "ODPOWIEDZ-TAJNA-TEKST", "Cennik", "Teatr Kwiatki", "artysta.seed"):
         assert secret not in logged
+
+
+def test_a_finished_generation_sends_one_email_to_the_artist(artist, client):
+    from apps.notifications.models import OutboxEmail
+
+    done = generation.run_generation(generation.request_generation(artist, "manual").pk)
+    assert generation.run_generation(done.pk) is None  # running the event again sends nothing
+    (sent,) = OutboxEmail.objects.filter(kind="profile_status")
+    assert sent.user_id == artist.user_id
+    assert sent.event_key == f"profile_status:{done.pk}"
+    assert sent.subject == "Profil został wygenerowany"
+
+
+def test_a_generation_that_needs_attention_sends_the_attention_email(artist, client, monkeypatch):
+    from apps.notifications.models import OutboxEmail
+
+    real = generation.quality.finish_generation
+
+    def held(gen, profile, warnings, rounds, status, **kwargs):
+        return real(gen, profile, warnings, rounds, Generation.Status.REVIEW, **kwargs)
+
+    monkeypatch.setattr(generation.quality, "finish_generation", held)
+    generation.run_generation(generation.request_generation(artist, "manual").pk)
+    (sent,) = OutboxEmail.objects.filter(kind="profile_status")
+    assert sent.subject == "Profil wymaga Twojej uwagi"
+
+
+def test_a_failed_generation_sends_no_status_email(artist, client):
+    from apps.notifications.models import OutboxEmail
+
+    client.reply = "to nie jest json"
+    generation.run_generation(generation.request_generation(artist, "manual").pk)
+    assert not OutboxEmail.objects.filter(kind="profile_status").exists()

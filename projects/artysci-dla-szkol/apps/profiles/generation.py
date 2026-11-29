@@ -19,12 +19,15 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from apps.artists.models import Artist
 from apps.core import jobs
 from apps.core.logs import pseudonymise_user
+from apps.notifications.models import Kind
+from apps.notifications.services import notify
 from apps.quality import services as quality
 from apps.quality.models import Generation
 
@@ -212,4 +215,27 @@ def run_generation(generation_id: int) -> Generation | None:
     )
     if finished.status == Generation.Status.READY:
         pages.record_generated(finished)  # a held (`do przeglądu`) run saves no version
+    _notify_artist(finished)
     return finished
+
+
+def _notify_artist(generation: Generation) -> None:
+    """Catalog type 3: one e-mail per finished full generation, ready or needing attention."""
+    needs_attention = generation.status != Generation.Status.READY
+    user = generation.artist.user
+    if not user.is_active:
+        return
+    if needs_attention:
+        subject, path = _("Profil wymaga Twojej uwagi"), reverse("profiles:generation")
+    else:
+        subject, path = _("Profil został wygenerowany"), reverse("profiles:preview")
+    notify(
+        Kind.PROFILE_STATUS,
+        f"profile_status:{generation.pk}",
+        user,
+        {
+            "subject": subject,
+            "cta_url": f"{settings.SITE_URL}{path}",
+            "needs_attention": needs_attention,
+        },
+    )
