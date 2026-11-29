@@ -443,7 +443,9 @@ Any app sends e-mail through `apps/notifications`, never with `send_mail` direct
 from apps.notifications.services import queue_email
 from apps.notifications.models import Kind
 
-queue_email("insurance_expired:42", Kind.INSURANCE_EXPIRED, user_or_address, subject, text_body, html_body)
+queue_email(
+    "insurance_expired:42", Kind.INSURANCE_EXPIRED, user_or_address, subject, text_body, html_body
+)
 ```
 
 ### Adding an e-mail (US-7.2, D133)
