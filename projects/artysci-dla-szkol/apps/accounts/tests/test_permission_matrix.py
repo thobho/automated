@@ -39,6 +39,9 @@ ARGUMENTS = {
     "profiles:shared_preview": {"token": "nie-ma-takiego"},
     "inquiries:new": {"slug": "nie-ma-takiej"},
     "inquiries:detail": {"inquiry_id": 999999},
+    "inquiries:send": {"inquiry_id": 999999},
+    "inquiries:sent": {"inquiry_id": 999999},
+    "inquiries:received": {"inquiry_id": 999999},
 }
 
 #: URL name -> expected answer for (anonymous, artist, institution, admin)
@@ -112,6 +115,11 @@ MATRIX = {
     # the form is open to visitors (their values are kept for login); unknown slug = 404
     "inquiries:new": ("404", "403", "404", "403"),
     "inquiries:detail": ("login", "403", "404", "403"),  # unknown id (or foreign draft) = 404
+    # US-5.2: no artysta in the query = "choose at least one" page (400); open to visitors
+    "inquiries:new_many": ("400", "403", "400", "403"),
+    "inquiries:send": ("login", "403", "405", "403"),  # POST only
+    "inquiries:sent": ("login", "403", "404", "403"),  # contacts: own institution only, else 404
+    "inquiries:received": ("login", "404", "403", "403"),  # recipient artist only, else 404
 }
 
 

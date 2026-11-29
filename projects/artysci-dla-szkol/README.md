@@ -1281,3 +1281,16 @@ belongs to the artist and is published).
   before login. Registration (`/rejestracja/placowka/?next=...`) keeps `next` the same way.
 - A field with an error has `aria-invalid="true"` and `aria-describedby` pointing at its message.
 - Browser test: `tests/e2e/test_inquiry_form.py`.
+
+### Sending an inquiry (US-5.2, D136)
+- In the catalog an institution user ticks up to 3 artists ("Zapytaj"); the choice is kept in the URL
+  (`?artysta=<slug>&artysta=<slug>`), so filters and pages keep it. "Zapytaj wybranych" opens
+  `/zapytania/nowe/?artysta=…` with one form for all of them (no offer field with several artists).
+  Works without JavaScript; the server enforces 1–3 distinct published artists.
+- "Wyślij" on the draft summary (`POST /zapytania/<id>/wyslij/`) moves it from `draft` to `new`, sends
+  one e-mail per artist (stating how many artists got it, no notes, no data about children) and
+  records `inquiry_sent` (count only). A second POST sends nothing.
+- The confirmation page `/zapytania/<id>/wyslane/` shows each artist's contact (the account e-mail)
+  to members of the sending institution only; everyone else gets 404. The artist opens
+  `/zapytania/<id>/otrzymane/` (read-only until the inbox, US-5.3).
+- Browser test: `tests/e2e/test_inquiry_send.py`.
