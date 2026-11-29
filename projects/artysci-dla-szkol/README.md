@@ -1229,9 +1229,14 @@ belongs to the artist and is published).
 - A confirmed institution member gets a stored draft (`Inquiry` with status `draft` and one
   `InquiryRecipient`) and the summary `/zapytania/<id>/` ("Wyślij" disabled until US-5.2). Members
   of other institutions get 404 for that URL.
-- An anonymous visitor (or a member whose e-mail is not confirmed) keeps the values in their
-  session only (`inquiry_drafts`) and is sent to the login page with `next` pointing back; the
-  e-mailed link keeps `next`, and after the login the form opens with every value. Nothing personal
-  is stored in the database tables of the app before login. Registration
-  (`/rejestracja/placowka/?next=...`) keeps `next` the same way.
+- A member whose e-mail is not confirmed also gets the stored draft, then goes to the login page
+  with `next=/zapytania/<id>/`. The summary sends an unconfirmed member to log in first; the
+  e-mailed link confirms the address and opens the draft, also in another browser (the phone's
+  mail app).
+- An anonymous visitor keeps the values in their session only (`inquiry_drafts`, ignored after
+  `STASH_TTL` = 2 h so a shared computer does not prefill the form for the next person) and is sent
+  to the login page with `next` pointing back; the e-mailed link keeps `next`, and after the login
+  the form opens with every value. Nothing personal is stored in the database tables of the app
+  before login. Registration (`/rejestracja/placowka/?next=...`) keeps `next` the same way.
+- A field with an error has `aria-invalid="true"` and `aria-describedby` pointing at its message.
 - Browser test: `tests/e2e/test_inquiry_form.py`.

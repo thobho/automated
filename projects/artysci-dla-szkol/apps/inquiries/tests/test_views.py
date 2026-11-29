@@ -159,20 +159,49 @@ def test_anonymous_values_survive_the_login_link(artist, member):
     assert "Aula na parterze" not in client.get(url(artist)).content.decode()
 
 
-def test_unconfirmed_member_keeps_values_until_confirmation(artist, member):
+def test_unconfirmed_member_gets_a_database_draft_that_opens_after_confirmation(artist, member):
     member.user.email_confirmed_at = None
     member.user.save()
     client = logged_in(member.user)
     response = client.post(url(artist), post_data())
-    assert response.status_code == 302 and response["Location"].startswith("/logowanie/?next=")
-    assert Inquiry.objects.count() == 0
+    inquiry = Inquiry.objects.get()  # the draft row exists before the confirmation
+    assert inquiry.institution == member.institution and inquiry.status == "draft"
+    detail = reverse("inquiries:detail", args=[inquiry.pk])
+    assert response.status_code == 302 and response["Location"] == f"/logowanie/?next={detail}"
+    assert "inquiry_drafts" not in client.session  # nothing kept only in this browser
+    # before confirming, the draft page sends them to log in (which confirms the e-mail)
+    assert client.get(detail)["Location"] == f"/logowanie/?next={detail}"
 
+    # the e-mailed link opened in another browser (e.g. the mail app on a phone)
+    phone = Client()
     _, token, _ = accounts.create_challenge(member.user)
-    client.post(reverse("accounts:login_link"), {"t": token, "next": url(artist)})
+    login = phone.post(reverse("accounts:login_link"), {"t": token, "next": detail})
+    assert login.status_code == 302 and login["Location"] == detail
     member.user.refresh_from_db()
     assert member.user.is_confirmed
-    html = client.get(url(artist)).content.decode()
-    assert "Aula na parterze, brak sceny" in html and "2a, 2b" in html
+    page = phone.get(detail)
+    html = page.content.decode()
+    assert page.status_code == 200
+    for typed in ("Szkoła Rola, Wrocław", "28", "2a, 2b", "Aula na parterze, brak sceny", "900"):
+        assert typed in html
+    assert "10:30" in html and inquiry.get_age_group_display() in html
+    assert Inquiry.objects.count() == 1
+
+
+def test_unconfirmed_member_form_says_the_draft_is_kept_on_the_account(artist, member):
+    member.user.email_confirmed_at = None
+    member.user.save()
+    html = logged_in(member.user).get(url(artist)).content.decode()
+    assert "Szkic zapiszemy na koncie placówki" in html
+
+
+def test_field_with_an_error_points_at_its_message(artist, member):
+    response = logged_in(member.user).post(url(artist), post_data(children_count="0"))
+    html = response.content.decode()
+    assert 'aria-describedby="children_count-error"' in html and 'aria-invalid="true"' in html
+    assert 'aria-describedby="date-hint"' in html  # the hint stays linked without an error
+    late = logged_in(member.user).post(url(artist), post_data(date_from="2000-01-01"))
+    assert 'aria-describedby="date-hint date_from-error"' in late.content.decode()
 
 
 def test_stash_is_per_artist_and_per_browser(artist, member):

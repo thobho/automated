@@ -31,7 +31,7 @@ def _seed():
     if required:
         trust.record_acceptance(user, required)
     _, token, _ = accounts.create_challenge(user)
-    return {"slug": artist.slug, "token": token, "name": artist.name}
+    return {"slug": artist.slug, "token": token, "name": artist.name, "user_id": user.pk}
 
 
 @pytest.fixture
@@ -93,3 +93,63 @@ def test_anonymous_form_survives_login(browser, base_url, data, shot_dir):
     violations = Axe().run(page).response["violations"]
     assert not [v for v in violations if v["impact"] in ("critical", "serious")]
     page.screenshot(path=str(shot_dir / "inquiry-summary.png"), full_page=True)
+
+
+def _seed_unconfirmed():
+    """A published artist and a logged-in institution member whose e-mail is not confirmed yet
+    (session cookie from `force_login`), plus a login link token for the "phone"."""
+    from django.conf import settings
+    from django.test import Client
+
+    from apps.accounts.models import User
+
+    seeded = _seed()
+    user = User.objects.get(pk=seeded["user_id"])
+    user.email_confirmed_at = None
+    user.save()
+    client = Client()
+    client.force_login(user)
+    seeded["cookie"] = (
+        settings.SESSION_COOKIE_NAME,
+        client.cookies[settings.SESSION_COOKIE_NAME].value,
+    )
+    return seeded
+
+
+@pytest.fixture
+def unconfirmed(django_db_blocker):
+    with django_db_blocker.unblock():
+        yield _seed_unconfirmed()
+
+
+def test_unconfirmed_member_draft_opens_in_another_browser(
+    browser, base_url, unconfirmed, shot_dir
+):
+    form_path = f"/zapytania/nowe/{unconfirmed['slug']}/"
+    host = base_url.split("://", 1)[1].split("/")[0].split(":")[0]
+    laptop = browser.new_context()
+    name, value = unconfirmed["cookie"]
+    laptop.add_cookies([{"name": name, "value": value, "domain": host, "path": "/"}])
+    page = laptop.new_page()
+    assert page.goto(base_url + form_path).status == 200
+    assert page.get_by_text("Szkic zapiszemy na koncie placówki").is_visible()
+    page.get_by_label("Elastycznie").check()
+    page.get_by_label("Liczba dzieci").fill("31")
+    page.get_by_label("Uwagi o sali i warunkach").fill("Sala gimnastyczna")
+    page.get_by_role("button", name="Zapisz i przejdź do logowania").click()
+    page.wait_for_load_state()
+    assert "/logowanie/" in page.url and "next=/zapytania/" in page.url
+    draft_path = page.url.split("next=", 1)[1]
+
+    # The e-mailed link opened on a phone: a fresh browser with no session.
+    phone = browser.new_context(viewport={"width": 360, "height": 740}).new_page()
+    phone.goto(f"{base_url}/logowanie/link/?t={unconfirmed['token']}&next={draft_path}")
+    phone.get_by_role("button").first.click()
+    phone.wait_for_load_state()
+    assert phone.url.endswith(draft_path)
+    body = phone.locator("main").inner_text()
+    assert "31" in body and "Sala gimnastyczna" in body
+    assert phone.get_by_role("button", name="Wyślij").is_disabled()
+    violations = Axe().run(phone).response["violations"]
+    assert not [v for v in violations if v["impact"] in ("critical", "serious")]
+    phone.screenshot(path=str(shot_dir / "inquiry-draft-after-confirmation.png"), full_page=True)

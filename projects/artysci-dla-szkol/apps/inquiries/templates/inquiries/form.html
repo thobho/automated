@@ -9,7 +9,7 @@
   {% if anonymous %}
     <p id="login-note">{% translate "Wypełnij formularz, a potem zaloguj się lub załóż konto placówki. Wpisane dane zachowamy w tej przeglądarce." %}</p>
   {% elif unconfirmed %}
-    <p id="login-note">{% translate "Najpierw potwierdź adres e-mail linkiem z wiadomości. Wpisane dane zachowamy w tej przeglądarce." %}</p>
+    <p id="login-note">{% translate "Szkic zapiszemy na koncie placówki. Otworzysz go po potwierdzeniu adresu e-mail linkiem z wiadomości, także na innym urządzeniu." %}</p>
   {% endif %}
   {% if form.errors %}
     <p id="form-error" role="alert">{% translate "Popraw zaznaczone pola i spróbuj ponownie." %}</p>

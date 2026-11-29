@@ -119,6 +119,15 @@ def test_stash_round_trip(artist):
     assert services.stashed(session, artist.slug) is None
 
 
+def test_stash_expires_after_its_lifetime(artist):
+    session = SessionStore()
+    services.stash(session, artist.slug, values(), now=1_000_000.0)
+    ttl = services.STASH_TTL.total_seconds()
+    assert services.stashed(session, artist.slug, now=1_000_000.0 + ttl) is not None
+    assert services.stashed(session, artist.slug, now=1_000_000.0 + ttl + 1) is None
+    assert services.STASHED_AT not in services.stashed(session, artist.slug, now=1_000_000.0)
+
+
 def test_draft_for_belongs_to_the_institution_only(artist, member, other_member):
     inquiry = services.save_draft(member, artist, values())
     assert services.draft_for(member.user, inquiry.pk) == inquiry

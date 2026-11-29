@@ -18,9 +18,10 @@ from .forms import InquiryForm
 @role_required("anonymous", "institution")
 @require_http_methods(["GET", "HEAD", "POST"])
 def new(request, slug):
-    """The form for a published artist. A confirmed institution member gets a stored draft; an
-    anonymous visitor (or a member whose e-mail is not confirmed yet) gets their values kept in
-    the session and goes to log in, with `next` pointing back here."""
+    """The form for a published artist. An institution member gets a stored draft; if their
+    e-mail is not confirmed yet they go to log in (which confirms it) with `next` pointing at
+    that draft, so it opens in whichever browser they confirm in. An anonymous visitor gets
+    their values kept in the session and goes to log in, with `next` pointing back here."""
     artist = services.published_artist(slug)
     if artist is None:
         raise Http404
@@ -29,10 +30,12 @@ def new(request, slug):
     if request.method == "POST":
         form = InquiryForm(request.POST, artist=artist)
         if form.is_valid():
-            if ready:
+            if member is not None:
                 inquiry = services.save_draft(member, artist, form.cleaned_data)
                 services.drop_stash(request.session, slug)
-                return redirect("inquiries:detail", inquiry_id=inquiry.pk)
+                if ready:
+                    return redirect("inquiries:detail", inquiry_id=inquiry.pk)
+                return redirect_to_login(reverse("inquiries:detail", args=[inquiry.pk]))
             services.stash(request.session, slug, form.cleaned_data)
             return redirect_to_login(request.path)
         status = 400
@@ -57,9 +60,12 @@ def new(request, slug):
 @role_required("institution")
 @require_GET
 def detail(request, inquiry_id):
-    """The summary of a draft. Members of other institutions get 404."""
+    """The summary of a draft. Members of other institutions get 404; a member whose e-mail is
+    not confirmed yet goes to log in first (the e-mailed link confirms it and comes back here)."""
     inquiry = services.draft_for(request.user, inquiry_id)
     if inquiry is None:
         raise Http404
+    if not request.user.is_confirmed:
+        return redirect_to_login(request.path)
     context = {"inquiry": inquiry, "artists": services.recipients_of(inquiry)}
     return render(request, "inquiries/detail.html", context)

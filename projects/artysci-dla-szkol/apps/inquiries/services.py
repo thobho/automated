@@ -7,7 +7,8 @@ visitor stays in their own session until they are logged in as a confirmed insti
 
 from __future__ import annotations
 
-from datetime import date, time
+from datetime import date, time, timedelta
+from time import time as epoch_now
 from typing import Any
 
 from django.db import transaction
@@ -22,6 +23,10 @@ from apps.profiles.models import PublishedPage
 from .models import MAX_CHILDREN, DateKind, Inquiry, InquiryRecipient
 
 STASH_KEY = "inquiry_drafts"
+STASHED_AT = "_stashed_at"
+# Long enough to log in or register (with a wait for the e-mail), short enough that a stash
+# left on a shared computer does not prefill the form for the next person the same day.
+STASH_TTL = timedelta(hours=2)
 
 # Fields a draft consists of (the form fields); the stash and the rules use this list.
 FIELDS = (
@@ -151,19 +156,25 @@ def _to_json(values: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-def stash(session, slug: str, values: dict[str, Any]) -> None:
-    """Keep the values of a valid form in the visitor's session, per artist slug."""
+def stash(session, slug: str, values: dict[str, Any], *, now: float | None = None) -> None:
+    """Keep the values of a valid form in the visitor's session, per artist slug, with the time
+    they were kept (`stashed()` ignores them after STASH_TTL)."""
     drafts = dict(session.get(STASH_KEY, {}))
-    drafts[slug] = _to_json(values)
+    drafts[slug] = {**_to_json(values), STASHED_AT: now if now is not None else epoch_now()}
     session[STASH_KEY] = drafts
 
 
-def stashed(session, slug: str) -> dict[str, Any] | None:
-    """The values kept for this slug as strings, ready to be the form's initial data."""
+def stashed(session, slug: str, *, now: float | None = None) -> dict[str, Any] | None:
+    """The values kept for this slug as strings, ready to be the form's initial data. Values
+    older than STASH_TTL are not returned: on a shared school computer the next person to log
+    in should not get what someone else typed hours ago."""
     saved = session.get(STASH_KEY, {}).get(slug)
     if not saved:
         return None
-    return {k: ("" if v is None else v) for k, v in saved.items()}
+    now = now if now is not None else epoch_now()
+    if now - saved.get(STASHED_AT, 0) > STASH_TTL.total_seconds():
+        return None
+    return {k: ("" if saved.get(k) is None else saved[k]) for k in FIELDS}
 
 
 def drop_stash(session, slug: str) -> None:

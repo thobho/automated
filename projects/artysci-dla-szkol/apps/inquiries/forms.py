@@ -65,6 +65,19 @@ class InquiryForm(forms.Form):
             (str(o.pk), o.title) for o in self.offers
         ]
         self.error_messages_polish()
+        self.fields["date_from"].widget.attrs["aria-describedby"] = "date-hint"
+
+    def full_clean(self):
+        """After validation, point each field with an error at its message for screen readers
+        (the template renders it as `<name>-error`)."""
+        super().full_clean()
+        for name in self.errors:
+            if name not in self.fields:
+                continue
+            attrs = self.fields[name].widget.attrs
+            described = [attrs["aria-describedby"]] if "aria-describedby" in attrs else []
+            attrs["aria-describedby"] = " ".join([*described, f"{name}-error"])
+            attrs["aria-invalid"] = "true"
 
     def error_messages_polish(self):
         for field in self.fields.values():
