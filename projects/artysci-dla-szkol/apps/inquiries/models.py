@@ -10,10 +10,11 @@ MAX_CHILDREN = 1000
 
 
 class InquiryStatus(models.TextChoices):
-    """Lifecycle of an inquiry (E5). Only `draft` is used until US-5.2 (sending); the field is a
-    plain CharField, so later statuses need no migration of existing rows."""
+    """Lifecycle of an inquiry (E5). `draft` until sent (US-5.2), then `new`; later statuses come
+    with US-5.3+. The field is a plain CharField, so they need no migration of existing rows."""
 
     DRAFT = "draft", _("szkic")
+    NEW = "new", _("nowe")
 
 
 class DateKind(models.TextChoices):
@@ -57,6 +58,7 @@ class Inquiry(models.Model):
     notes = models.TextField(_("uwagi o sali i warunkach"), max_length=2000, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(default=timezone.now)
+    sent_at = models.DateTimeField(_("wysłano"), null=True, blank=True)
 
     class Meta:
         verbose_name = _("zapytanie")

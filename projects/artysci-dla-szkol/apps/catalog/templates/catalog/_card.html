@@ -12,5 +12,13 @@
     {% if card.regions %}<p class="catalog-card__regions">{{ card.regions|join:", " }}</p>{% endif %}
     {% if card.age_groups %}<p class="catalog-card__ages">{{ card.age_groups|join:", " }}</p>{% endif %}
     {% if card.price_from %}<p class="catalog-card__price">{% blocktranslate with price=card.price_from %}od {{ price }} zł{% endblocktranslate %}</p>{% endif %}
+    {% if can_inquire %}
+      <p class="catalog-card__pick">
+        <input type="checkbox" id="pick-{{ card.slug }}" name="artysta" value="{{ card.slug }}" data-pick form="pick-form"
+               aria-label="{% blocktranslate with name=card.name %}Zapytaj: {{ name }}{% endblocktranslate %}"
+               {% if card.slug in selected %}checked{% elif limit_reached %}disabled{% endif %}>
+        <label for="pick-{{ card.slug }}">{% translate "Zapytaj" %}</label>
+      </p>
+    {% endif %}
   </div>
 </li>

@@ -47,6 +47,7 @@
     <label for="f-czas">{% translate "Czas trwania maksymalnie (min)" %}</label>
     <input id="f-czas" name="czas_max" type="number" inputmode="numeric" min="1" step="1" placeholder="{% translate 'dowolny' %}"{% if filters.czas_max %} value="{{ filters.czas_max }}"{% endif %}>
   </div>
+  {% for slug in selected %}<input type="hidden" name="artysta" value="{{ slug }}">{% endfor %}
   <div class="catalog-filters__actions">
     <button type="submit">{% translate "Pokaż artystów" %}</button>
     {% if filtered %}<a href="{% url 'catalog:list' %}">{% translate "Wyczyść filtry" %}</a>{% endif %}

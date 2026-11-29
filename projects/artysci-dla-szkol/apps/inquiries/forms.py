@@ -57,13 +57,18 @@ class InquiryForm(forms.Form):
         widget=forms.Textarea(attrs={"rows": 4}),
     )
 
-    def __init__(self, *args, artist, **kwargs):
+    def __init__(self, *args, artist, multiple=False, **kwargs):
+        """`artist` is the first (or only) addressee. An offer is one artist's repertoire item, so
+        with several addressees (`multiple`) the form has no offer field (D136)."""
         super().__init__(*args, **kwargs)
         self.artist = artist
-        self.offers = services.published_offers(artist)
-        self.fields["offer"].choices = [("", _("– bez wybranej oferty –"))] + [
-            (str(o.pk), o.title) for o in self.offers
-        ]
+        self.offers = [] if multiple else services.published_offers(artist)
+        if multiple:
+            del self.fields["offer"]
+        else:
+            self.fields["offer"].choices = [("", _("– bez wybranej oferty –"))] + [
+                (str(o.pk), o.title) for o in self.offers
+            ]
         self.error_messages_polish()
         self.fields["date_from"].widget.attrs["aria-describedby"] = "date-hint"
 
@@ -86,9 +91,10 @@ class InquiryForm(forms.Form):
         self.fields["date_from"].error_messages["invalid"] = _("Wpisz datę w formacie RRRR-MM-DD.")
         self.fields["date_to"].error_messages["invalid"] = _("Wpisz datę w formacie RRRR-MM-DD.")
         self.fields["approx_hour"].error_messages["invalid"] = _("Wpisz godzinę, np. 10:30.")
-        self.fields["offer"].error_messages["invalid_choice"] = _(
-            "Wybierz ofertę z repertuaru tego artysty."
-        )
+        if "offer" in self.fields:
+            self.fields["offer"].error_messages["invalid_choice"] = _(
+                "Wybierz ofertę z repertuaru tego artysty."
+            )
         self.fields["age_group"].error_messages["invalid_choice"] = _("Wybierz grupę z listy.")
         self.fields["date_kind"].error_messages["invalid_choice"] = _("Wybierz rodzaj terminu.")
         self.fields["children_count"].error_messages["invalid"] = _("Podaj liczbę całkowitą.")

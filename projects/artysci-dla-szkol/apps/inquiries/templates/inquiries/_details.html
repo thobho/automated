@@ -1,0 +1,18 @@
+{% load i18n %}
+<dl>
+  {% if artists %}
+    <dt>{% translate "Artysta" %}</dt>
+    <dd>{% for artist in artists %}{{ artist.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd>
+  {% endif %}
+  <dt>{% translate "Termin" %}</dt>
+  <dd>{{ inquiry.get_date_kind_display }}{% if inquiry.date_from %}: {{ inquiry.date_from|date:"j E Y" }}{% if inquiry.date_to %} – {{ inquiry.date_to|date:"j E Y" }}{% endif %}{% endif %}{% if inquiry.approx_hour %}, {% translate "ok." %} {{ inquiry.approx_hour|time:"H:i" }}{% endif %}</dd>
+  <dt>{% translate "Miejsce" %}</dt>
+  <dd>{{ inquiry.place }}</dd>
+  <dt>{% translate "Liczba dzieci" %}</dt>
+  <dd>{{ inquiry.children_count }}</dd>
+  {% if inquiry.age_group %}<dt>{% translate "Grupa wiekowa" %}</dt><dd>{{ inquiry.get_age_group_display }}</dd>{% endif %}
+  {% if inquiry.classes %}<dt>{% translate "Klasy" %}</dt><dd>{{ inquiry.classes }}</dd>{% endif %}
+  {% if inquiry.offer %}<dt>{% translate "Oferta" %}</dt><dd>{{ inquiry.offer.title }}</dd>{% endif %}
+  {% if inquiry.budget_pln %}<dt>{% translate "Budżet" %}</dt><dd>{{ inquiry.budget_pln }} zł</dd>{% endif %}
+  {% if inquiry.notes %}<dt>{% translate "Uwagi" %}</dt><dd>{{ inquiry.notes|linebreaksbr }}</dd>{% endif %}
+</dl>

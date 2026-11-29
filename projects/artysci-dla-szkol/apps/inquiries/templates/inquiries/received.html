@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Zapytanie od placówki" %} – {% translate "Artyści dla szkół" %}{% endblock %}
+
+{% block content %}
+  <h1>{% translate "Zapytanie od placówki" %}</h1>
+  <p>{{ inquiry.institution.name }}, {{ inquiry.institution.locality }}</p>
+  <p id="recipient-count">{% blocktranslate count n=artist_count %}To zapytanie dostałeś tylko Ty.{% plural %}To samo zapytanie dostało {{ n }} artystów (w tym Ty).{% endblocktranslate %}</p>
+  {% include "inquiries/_details.html" %}
+  <p>{% translate "Odpowiadanie na zapytania pojawi się wkrótce." %}</p>
+{% endblock %}

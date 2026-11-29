@@ -84,7 +84,7 @@ _ENTRIES = (
     ),
     Entry(
         Kind.NEW_INQUIRY, 5, Recipient.ARTIST, OptOut.NEVER, _t("new_inquiry"),
-        _("Nowe zapytanie"), _("Zobacz zapytanie"),
+        _("Nowe zapytanie"), _("Zobacz zapytanie"), triggered=True,
     ),
     Entry(
         Kind.INQUIRY_REMINDER, 6, Recipient.ARTIST, OptOut.NEVER, _t("inquiry_reminder"),

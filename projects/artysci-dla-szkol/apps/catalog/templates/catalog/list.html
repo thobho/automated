@@ -5,6 +5,7 @@
 
 {% block head %}
   <link rel="stylesheet" href="{% static 'catalog/catalog.css' %}">
+  {% if can_inquire %}<script src="{% static 'catalog/pick.js' %}" defer></script>{% endif %}
 {% endblock %}
 
 {% block content %}
@@ -17,6 +18,19 @@
         {% include "catalog/_card.html" %}
       {% endfor %}
     </ul>
+    {% if can_inquire %}
+      <form id="pick-form" class="catalog-pick" method="get" action="{% url 'catalog:list' %}" aria-label="{% translate 'Wybór artystów do zapytania' %}" data-max="{{ max_artists }}">
+        {% for name, value in filters.active.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+        {% if page.number > 1 %}<input type="hidden" name="strona" value="{{ page.number }}">{% endif %}
+        {% for slug in selected_off_page %}<input type="hidden" name="artysta" value="{{ slug }}">{% endfor %}
+        <p class="catalog-pick__count" id="pick-count" role="status">{% blocktranslate with n=selected_count max=max_artists %}Wybrano: {{ n }}/{{ max }}{% endblocktranslate %}</p>
+        <p class="catalog-pick__limit" id="pick-limit"{% if not limit_reached %} hidden{% endif %}>{% blocktranslate with max=max_artists %}Możesz wybrać najwyżej {{ max }} artystów. Odznacz kogoś, aby wybrać innego.{% endblocktranslate %}</p>
+        <div class="catalog-pick__actions">
+          <button type="submit" formaction="{% url 'inquiries:new_many' %}" data-pick-send>{% blocktranslate with n=selected_count max=max_artists %}Zapytaj wybranych ({{ n }}/{{ max }}){% endblocktranslate %}</button>
+          <button type="submit" class="catalog-pick__keep">{% translate "Zapamiętaj wybór" %}</button>
+        </div>
+      </form>
+    {% endif %}
     {% if page.pages > 1 %}
       {% include "catalog/_pagination.html" %}
     {% endif %}
