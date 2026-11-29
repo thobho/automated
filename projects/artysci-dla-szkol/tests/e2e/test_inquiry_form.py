@@ -19,16 +19,17 @@ def _seed():
     from apps.trust import services as trust
 
     tag = uuid.uuid4().hex[:8]
-    for kind in ("terms", "privacy"):
-        if trust.current(kind) is None:
-            trust.publish(kind, "Tekst testowy", material=True)
     artist = publication.publish(
         make_ready(f"e2e-inq-{tag}@example.invalid", f"Teatr Zapytań {tag}")
     )
     user = make_institution_member(f"e2e-inq-szkola-{tag}@example.invalid")
     user.email_confirmed_at = timezone.now()
     user.save()
-    trust.record_acceptance(user, ["terms", "privacy"])
+    # Never publish legal documents here: that would switch on the acceptance gate for the other
+    # browser tests sharing this database. Accept them only when they already exist.
+    required = [kind for kind in ("terms", "privacy") if trust.current(kind) is not None]
+    if required:
+        trust.record_acceptance(user, required)
     _, token, _ = accounts.create_challenge(user)
     return {"slug": artist.slug, "token": token, "name": artist.name}
 
