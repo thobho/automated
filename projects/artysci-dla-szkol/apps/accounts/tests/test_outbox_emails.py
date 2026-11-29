@@ -50,7 +50,7 @@ def test_failed_render_rolls_the_challenge_back(user, clock, monkeypatch):
     def boom(*args, **kwargs):
         raise RuntimeError("render failed")
 
-    monkeypatch.setattr(services, "render_email", boom)
+    monkeypatch.setattr("apps.notifications.rendering.render_email", boom)
     with pytest.raises(RuntimeError):
         services.send_login_email(user.pk, LINK_BASE)
     assert LoginChallenge.objects.count() == 0 and OutboxEmail.objects.count() == 0

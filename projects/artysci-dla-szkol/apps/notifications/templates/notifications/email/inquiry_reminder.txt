@@ -1,0 +1,1 @@
+{% extends "notifications/email/base.txt" %}{% load i18n %}{% block body %}{% translate "Minęły 48 godziny od zapytania, na które jeszcze nie odpowiedziano. Placówka czeka na ofertę lub odmowę." %}{% endblock %}{% block reason %}{% translate "Dostajesz tę wiadomość, bo zapytanie czeka na odpowiedź. Jest niezbędna do działania zapytań." %}{% endblock %}

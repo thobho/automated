@@ -1,0 +1,1 @@
+{% extends "notifications/email/base.txt" %}{% load i18n %}{% block body %}{% translate "Placówka wysłała do Ciebie zapytanie o występ. Szczegóły zobaczysz po zalogowaniu do serwisu." %}{% endblock %}{% block reason %}{% translate "Dostajesz tę wiadomość, bo Twój profil dostał nowe zapytanie. Jest niezbędna do działania zapytań." %}{% endblock %}

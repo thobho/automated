@@ -1,0 +1,1 @@
+{% extends "notifications/email/base.txt" %}{% load i18n %}{% block body %}{% translate "Zapytanie lub oferta wygasła, bo nie doczekała się odpowiedzi w wyznaczonym czasie. Możesz wysłać nowe zapytanie." %}{% endblock %}{% block reason %}{% translate "Dostajesz tę wiadomość, bo upłynął termin zapytania lub oferty. Jest niezbędna do działania zapytań." %}{% endblock %}

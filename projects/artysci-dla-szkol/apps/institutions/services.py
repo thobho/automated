@@ -21,6 +21,7 @@ import logging
 import re
 from dataclasses import dataclass
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils import timezone
@@ -28,6 +29,8 @@ from django.utils import timezone
 from apps.accounts import services as accounts
 from apps.analytics import services as analytics
 from apps.core.logs import pseudonymise_user
+from apps.notifications.models import Kind
+from apps.notifications.services import notify
 from apps.trust import services as trust
 from apps.trust.errors import NoPublishedVersion
 
@@ -546,7 +549,23 @@ def verify(institution: Institution, method: str, *, by=None, now=None) -> bool:
     verification_logger.info(
         "institution %s verified (method %s)", institution.pk, method.value, extra=extra
     )
+    _notify_verified(institution)
     return True
+
+
+def _notify_verified(institution: Institution) -> None:
+    """Catalog type 2: one "Placówka zweryfikowana" e-mail per member with a confirmed address.
+    The event key holds the member too, so a repeated run sends nothing more."""
+    members = institution.members.select_related("user").filter(
+        user__is_active=True, user__email_confirmed_at__isnull=False
+    )
+    for member in members:
+        notify(
+            Kind.INSTITUTION_VERIFIED,
+            f"institution_verified:{institution.pk}:{member.user_id}",
+            member.user,
+            {"cta_url": f"{settings.SITE_URL}{reverse('institutions:start')}"},
+        )
 
 
 def approve(institutions, by) -> int:
