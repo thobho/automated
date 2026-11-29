@@ -1,0 +1,1 @@
+{% extends "notifications/email/base.txt" %}{% load i18n %}{% block body %}{% translate "Druga strona anulowała zapytanie lub ofertę. Szczegóły zobaczysz po zalogowaniu do serwisu." %}{% endblock %}{% block reason %}{% translate "Dostajesz tę wiadomość, bo zapytanie zostało anulowane. Jest niezbędna do działania zapytań." %}{% endblock %}

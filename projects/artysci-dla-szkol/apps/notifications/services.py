@@ -69,6 +69,34 @@ def queue_email(
     return entry
 
 
+class UnknownNotification(LookupError):
+    """`notify` was called with a kind that is not in the catalog; nothing was queued."""
+
+
+def notify(kind: str, event_key: str, recipient, context: dict | None = None):
+    """Send the catalog notification `kind` to `recipient` (a user or an address), once per
+    `event_key`. Renders the entry's template with `render_email` (the entry supplies the default
+    `subject` and `cta_label`; `context` must hold `cta_url` and anything the template shows) and
+    hands the e-mail to the outbox. Returns the outbox record, or None for a repeated event.
+
+    The recipient's e-mail address never reaches a log line. Raises `UnknownNotification` for a
+    kind outside the catalog and `EmailRenderError` for a bad context; nothing is queued then.
+    Callers use this instead of `queue_email` for every catalog kind.
+    """
+    from . import catalog
+    from .rendering import render_email
+
+    try:
+        entry = catalog.get(kind)
+    except KeyError:
+        raise UnknownNotification(f"{kind!r} is not in the notification catalog") from None
+    if catalog.EMAIL not in entry.channels:
+        raise UnknownNotification(f"{entry.kind} is not sent by e-mail")
+    values = {"subject": str(entry.subject), "cta_label": str(entry.cta_label), **(context or {})}
+    subject, text, html = render_email(entry.template, values)
+    return queue_email(event_key, entry.kind, recipient, subject, text, html)
+
+
 def _clear_content(entry: OutboxEmail) -> None:
     entry.subject = ""
     entry.body = ""

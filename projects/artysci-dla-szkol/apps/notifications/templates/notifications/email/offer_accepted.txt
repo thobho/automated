@@ -1,0 +1,1 @@
+{% extends "notifications/email/base.txt" %}{% load i18n %}{% block body %}{% translate "Oferta została zaakceptowana. Dane kontaktowe drugiej strony zobaczysz po zalogowaniu do serwisu." %}{% endblock %}{% block reason %}{% translate "Dostajesz tę wiadomość, bo oferta w Twoim zapytaniu została zaakceptowana. Jest niezbędna do działania zapytań." %}{% endblock %}

@@ -1,0 +1,1 @@
+{% extends "notifications/email/base.txt" %}{% load i18n %}{% block body %}{% translate "Artysta odpowiedział na Twoje zapytanie: złożył ofertę albo odmówił. Szczegóły zobaczysz po zalogowaniu do serwisu." %}{% endblock %}{% block reason %}{% translate "Dostajesz tę wiadomość, bo odpowiedziano na Twoje zapytanie. Jest niezbędna do działania zapytań." %}{% endblock %}

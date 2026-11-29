@@ -435,9 +435,46 @@ PostgreSQL; there is no Redis. Queues: `default`, `ai`, `media`, `email` (`apps/
 - Tests use the in-memory connector (`apps/core/testing.py`) on SQLite and run against real
   PostgreSQL when `DATABASE_URL` is set (`test_jobs_postgres.py`).
 
+## Notification catalog (US-7.1, D134)
+
+Every notification is declared once in `apps/notifications/catalog.py` (recipient, channels, opt-out
+rule, template, default subject and button label). Code sends with
+`notify(kind, event_key, recipient, context)` (`apps.notifications.services`): it checks the kind is
+in the catalog (`UnknownNotification` otherwise, nothing queued), renders the entry's template
+and queues it on the outbox. Callers do not call `queue_email` for catalog kinds. Only `email` and
+`in_app` are valid channels (D28); anything else raises `CatalogError` when the module loads. The
+opt-out rule is stored, not applied yet (US-7.3).
+
+| # | Type (`Kind`) | Recipient | Can be switched off | Sent today |
+|---|---|---|---|---|
+| 1 | `login_code` | any user | no | yes (accounts) |
+| 2 | `institution_verified` | institution | no | yes (verification, one per confirmed member) |
+| 3 | `profile_status` | artist | no | yes (generation ready / needs attention) |
+| 4 | `profile_published` | artist | no | yes (publish, withdraw) |
+| 5 | `new_inquiry` | artist | no | template only |
+| 6 | `inquiry_reminder` | artist | no | template only |
+| 7 | `offer_received` | institution | no | template only |
+| 8 | `offer_accepted` | both parties | no | template only |
+| 9 | `other_artist_chosen` | artist | no | template only |
+| 10 | `inquiry_expired` | both parties | no | template only |
+| 11 | `cancelled` | other party | no | template only |
+| 12 | `performance_check` | both parties | no | template only |
+| 13 | `thread_message` | other party | yes (grouped, D27) | template only |
+| 14 | `notice_match` | artist | yes: immediately / daily / off | template only |
+| 15 | `notice_offer` | institution | yes: immediately / daily | template only |
+| 16 | `notice_no_offers` | institution | no | template only |
+| 17 | `moderation_decision` | content author | no | template only (no moderation decision exists yet) |
+
+System messages without a table row: `email_change`, `email_change_notice`, `insurance_expired`
+(sent). Event keys: `login:<challenge>`, `institution_verified:<institution>:<user>`,
+`profile_status:<generation>`, `profile_published:<artist>:<published_at>`,
+`profile_withdrawn:<artist>:<withdrawn_at>`. A new trigger adds a `notify` call with a stable key
+and a test that runs the event twice.
+
 ## Notification outbox (US-7.5, D132)
 
-Any app sends e-mail through `apps/notifications`, never with `send_mail` directly:
+Any app sends e-mail through `apps/notifications`, never with `send_mail` directly (catalog kinds
+go through `notify`, which uses this):
 
 ```python
 from apps.notifications.services import queue_email
