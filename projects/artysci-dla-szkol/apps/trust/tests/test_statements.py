@@ -298,7 +298,9 @@ def test_periodic_job_queues_and_email_job_sends_plain_polish_text(artist, wordi
     assert message.subject == "Twoje oświadczenie o ubezpieczeniu OC wygasło"
     assert "ważne do 18 listopada 2026" in message.body
     assert "Oświadczenia" in message.body
-    assert not message.alternatives  # plain text only
+    ((html, mimetype),) = message.alternatives  # the shared layout: text plus HTML
+    assert mimetype == "text/html" and "ważne do 18 listopada 2026" in html
+    assert "/artysta/kreator/" in message.body and "/artysta/kreator/" in html
     assert all(EMAIL not in r.getMessage() for r in caplog.records)
 
 

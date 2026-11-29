@@ -8,6 +8,7 @@ from django.core import mail
 
 from apps.accounts import services, throttling
 from apps.accounts.models import EmailChangeRequest, LoginChallenge
+from apps.core.testing import deliver_outbox
 
 from .conftest import EMAIL, IP, LINK_BASE, login_jobs, make_artist
 
@@ -29,8 +30,9 @@ def deliver(queue) -> None:
         if job["task_name"] == "accounts.send_email_change_email":
             services.send_email_change_email(args["change_id"], args["link_base"])
         else:
-            services.send_email_change_notice(args["user_id"])
+            services.send_email_change_notice(args["user_id"], args["change_id"], args["link_base"])
         del queue.jobs[job["id"]]
+    deliver_outbox()
 
 
 def mails_to(address: str) -> list:
@@ -109,7 +111,10 @@ def test_free_address_gets_link_and_code_old_address_gets_a_notice(user, queue, 
     code, token = code_and_token(new_mail)
     assert f"/konto/email/link/?t={token}" in new_mail.body
     [notice] = mails_to(EMAIL)
-    assert "http" not in notice.body and not re.search(r"\d{6}", notice.body)
+    # The notice has one button to the account settings: no token, no code.
+    assert re.findall(r"https?://\S+", notice.body) == [f"{LINK_BASE}konto/"]
+    assert "?" not in notice.body.split("konto/")[1].split()[0]
+    assert not re.search(r"\d{6}", notice.body)
     assert len(mail.outbox) == 2
     assert reload(user).email == EMAIL
     assert services.account_overview(user)["change_pending"] is True
@@ -213,7 +218,7 @@ def test_jobs_for_inactive_or_missing_users_send_nothing(user, queue, clock):
     request(user)
     get_user_model().objects.filter(pk=user.pk).update(is_active=False)
     assert services.send_email_change_email(EmailChangeRequest.objects.get().pk, LINK_BASE) is False
-    assert services.send_email_change_notice(user.pk) is False
+    assert services.send_email_change_notice(user.pk, 1, LINK_BASE) is False
     assert mail.outbox == []
 
 
@@ -312,9 +317,12 @@ def test_task_wrappers_call_the_services(user, queue, clock):
     from apps.accounts import tasks
 
     request(user)
-    tasks.send_email_change_email(change_id=EmailChangeRequest.objects.get().pk, link_base="x")
-    tasks.send_email_change_notice(user_id=user.pk)
-    assert sorted(m.to[0] for m in mail.outbox) == [EMAIL, EMAIL, NEW]
+    change = EmailChangeRequest.objects.get()
+    tasks.send_email_change_email(change_id=change.pk, link_base=LINK_BASE)
+    tasks.send_email_change_notice(user_id=user.pk, change_id=change.pk, link_base=LINK_BASE)
+    deliver_outbox()
+    # The notice has a stable key per request: the second call adds nothing.
+    assert sorted(m.to[0] for m in mail.outbox) == [EMAIL, NEW]
 
 
 def test_session_hash_follows_the_email(user):

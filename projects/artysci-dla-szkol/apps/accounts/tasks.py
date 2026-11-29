@@ -20,9 +20,9 @@ def send_email_change_email(change_id: int, link_base: str) -> None:
 
 
 @app.task(name="accounts.send_email_change_notice", queue=QUEUE_EMAIL, retry=default_retry())
-def send_email_change_notice(user_id: int) -> None:
+def send_email_change_notice(user_id: int, change_id: int, link_base: str) -> None:
     """Only the notice to the current address (the requested one is in use)."""
-    services.send_email_change_notice(user_id)
+    services.send_email_change_notice(user_id, change_id, link_base)
 
 
 @app.periodic(cron="15 4 * * *")

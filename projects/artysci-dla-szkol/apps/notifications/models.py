@@ -7,6 +7,8 @@ class Kind(models.TextChoices):
     """E-mail types of the catalog in docs/STORIES.md US-7.1 (plus system messages)."""
 
     LOGIN_CODE = "login_code", _("Link i kod logowania")
+    EMAIL_CHANGE = "email_change", _("Potwierdzenie nowego adresu e-mail")
+    EMAIL_CHANGE_NOTICE = "email_change_notice", _("Prośba o zmianę adresu e-mail")
     INSTITUTION_VERIFIED = "institution_verified", _("Placówka zweryfikowana")
     PROFILE_STATUS = "profile_status", _("Profil wygenerowany lub wymaga uwagi")
     PROFILE_PUBLISHED = "profile_published", _("Profil opublikowany lub wycofany")
@@ -52,6 +54,7 @@ class OutboxEmail(models.Model):
     last_error_class = models.CharField(max_length=100, blank=True)
     subject = models.CharField(max_length=255, blank=True)
     body = models.TextField(blank=True)
+    html_body = models.TextField(blank=True)
 
     class Meta:
         ordering = ["-created_at", "-pk"]

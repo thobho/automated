@@ -7,6 +7,23 @@ from procrastinate.periodic import PeriodicRegistry
 from procrastinate.testing import InMemoryConnector
 
 
+def deliver_outbox() -> int:
+    """Send every queued outbox e-mail now (what the `notifications.send_email` jobs do).
+
+    Tests that call a job body directly use this, because `on_commit` never fires inside a
+    non-transactional test, so no send job is deferred there. Returns how many were sent.
+    """
+    from apps.notifications.models import OutboxEmail
+    from apps.notifications.services import send_queued
+
+    ids = list(
+        OutboxEmail.objects.filter(status=OutboxEmail.Status.QUEUED)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+    return sum(1 for pk in ids if send_queued(pk))
+
+
 @contextmanager
 def in_memory_queue():
     """Keep deferred jobs in memory for the duration of the block; yields the connector.

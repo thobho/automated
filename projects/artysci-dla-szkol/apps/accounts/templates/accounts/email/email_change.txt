@@ -1,13 +1,6 @@
-{% load i18n %}{% autoescape off %}{% translate "Dzień dobry," %}
+{% extends "notifications/email/base.txt" %}{% load i18n %}{% block body %}{% translate "ktoś (zapewne Ty) poprosił o zmianę adresu e-mail konta w serwisie Artyści dla szkół na ten adres." %}
 
-{% translate "ktoś (zapewne Ty) poprosił o zmianę adresu e-mail konta w serwisie Artyści dla szkół na ten adres." %}
-
-{% translate "Aby potwierdzić zmianę, zaloguj się na swoje konto, otwórz link i naciśnij przycisk „Potwierdź”:" %}
-{{ link }}
-
-{% translate "Albo wpisz ten kod w ustawieniach konta:" %}
+{% translate "Aby potwierdzić zmianę, zaloguj się na swoje konto, otwórz link poniżej i naciśnij przycisk „Potwierdź”. Albo wpisz ten kod w ustawieniach konta:" %}
 {{ code }}
 
-{% blocktranslate %}Link i kod są ważne {{ minutes }} minut i działają tylko raz.{% endblocktranslate %}
-{% translate "Jeśli to nie Ty, zignoruj tę wiadomość: bez potwierdzenia adres konta się nie zmieni." %}
-{% endautoescape %}
+{% blocktranslate %}Link i kod są ważne {{ minutes }} minut i działają tylko raz.{% endblocktranslate %}{% endblock %}{% block reason %}{% translate "Dostajesz tę wiadomość, bo ktoś podał ten adres jako nowy adres konta. Jeśli to nie Ty, zignoruj ją: bez potwierdzenia adres konta się nie zmieni." %}{% endblock %}
