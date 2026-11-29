@@ -51,8 +51,13 @@ def login(request):
         context = {"form": form, "next": _safe_next(request)}
         return render(request, "accounts/login.html", context, status=400)
     email = form.cleaned_data["email"]
+    next_path = _safe_next(request)
     accepted = services.request_login(
-        email, request.META.get("REMOTE_ADDR", ""), link_base=request.build_absolute_uri("/")
+        email,
+        request.META.get("REMOTE_ADDR", ""),
+        link_base=request.build_absolute_uri("/"),
+        # The e-mailed link keeps `next` (e.g. back to an inquiry form); the default adds nothing.
+        next_path="" if next_path == settings.LOGIN_REDIRECT_URL else next_path,
     )
     if not accepted:
         return _render_code_step(request, email, status=429, rate_limited=True)

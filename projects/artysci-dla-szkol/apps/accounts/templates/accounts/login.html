@@ -21,5 +21,5 @@
     <button type="submit">{% translate "Wyślij link i kod" %}</button>
   </form>
   <p>{% translate "Nie masz konta?" %} <a href="{% url 'artists:register' %}">{% translate "Zarejestruj się jako artysta" %}</a>
-    {% translate "albo" %} <a href="{% url 'institutions:register' %}">{% translate "załóż konto placówki" %}</a></p>
+    {% translate "albo" %} <a href="{% url 'institutions:register' %}{% if next and next != '/' %}?next={{ next|urlencode:'' }}{% endif %}">{% translate "załóż konto placówki" %}</a></p>
 {% endblock %}

@@ -268,9 +268,11 @@ def register_institution(
     *,
     rspo_number: int | None = None,
     link_base: str,
+    next_path: str = "",
 ) -> Registration:
     """Register an institution account and send the login e-mail. See the module docstring.
-    `rspo_number` must be an existing `RspoEntry` (the form checks it)."""
+    `rspo_number` must be an existing `RspoEntry` (the form checks it). `next_path` is a local
+    path the e-mailed link leads to (default for a new account: the start page)."""
     if not documents_published():
         logger.warning(
             "registration refused, no published legal documents",
@@ -286,7 +288,6 @@ def register_institution(
     except NoPublishedVersion:  # withdrawn between the check and the insert
         return Registration.UNAVAILABLE
 
-    next_path = ""
     if result is not None:
         member, linked = result
         analytics.track(
@@ -304,7 +305,7 @@ def register_institution(
                 "user": pseudonymise_user(member.user_id),
             },
         )
-        next_path = reverse("institutions:start")
+        next_path = next_path or reverse("institutions:start")
     else:
         logger.info("registration for an existing address", extra={"event": "registration_exists"})
     if not accounts.request_login(email, client_ip, link_base=link_base, next_path=next_path):
