@@ -57,3 +57,14 @@ main { max-width: 72rem; margin-inline: auto; padding: 0 1rem 3rem; }
 .catalog-count { font-weight: 600; margin: 1rem 0 0; }
 .catalog-empty__links { padding-left: 1.25rem; }
 .catalog-empty__links li { margin: .5rem 0; }
+
+/* "Zapytaj" checkboxes and the bar (US-5.2). The pick sits above the stretched card link. */
+.catalog-card__pick { position: relative; z-index: 1; display: flex; align-items: center; gap: .5rem; margin-top: .75rem; min-height: 2.75rem; }
+.catalog-card__pick input { width: 1.5rem; height: 1.5rem; }
+.catalog-card__pick label { font-weight: 600; color: #1b3a6b; }
+.catalog-pick { position: sticky; bottom: 0; background: #fffdf8; border-top: 2px solid #1b3a6b; padding: .75rem 1rem; margin: 1rem 0; z-index: 2; }
+.catalog-pick p { margin: 0 0 .5rem; }
+.catalog-pick__limit { color: #7a1f1f; font-weight: 600; }
+.catalog-pick__actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.catalog-pick button { min-height: 2.75rem; padding: .5rem 1rem; font: inherit; font-weight: 600; }
+.catalog-pick :focus-visible, .catalog-card__pick :focus-visible { outline: 3px solid #1b3a6b; outline-offset: 2px; }

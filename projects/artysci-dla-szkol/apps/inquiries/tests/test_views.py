@@ -63,7 +63,7 @@ def test_valid_post_saves_draft_and_shows_summary(artist, member):
     assert response["Location"] == reverse("inquiries:detail", args=[inquiry.pk])
     page = client.get(response["Location"])
     html = page.content.decode()
-    assert page.status_code == 200 and "Wyślij" in html and "disabled" in html
+    assert page.status_code == 200 and "Wyślij" in html and "disabled" not in html
     assert artist.user.email not in html
 
 

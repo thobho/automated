@@ -1,6 +1,7 @@
 """The inquiry form (US-5.1) in a real browser on a phone: an anonymous visitor fills it in, is
 sent to log in, follows the login link and finds every value still in the form; errors are in
-Polish; the summary has "Wyślij" disabled. Synthetic data in the live database the server uses."""
+Polish; the summary has "Wyślij" (sending: test_inquiry_send.py). Synthetic data in the live
+database the server uses."""
 
 import uuid
 from datetime import timedelta
@@ -88,8 +89,7 @@ def test_anonymous_form_survives_login(browser, base_url, data, shot_dir):
     page.get_by_role("button", name="Zapisz szkic").click()
     page.wait_for_load_state()
     assert "/zapytania/" in page.url and "/nowe/" not in page.url
-    assert page.get_by_role("button", name="Wyślij").is_disabled()
-    assert page.get_by_text("Wysyłanie zapytań będzie dostępne wkrótce.").is_visible()
+    assert page.get_by_role("button", name="Wyślij").is_enabled()
     violations = Axe().run(page).response["violations"]
     assert not [v for v in violations if v["impact"] in ("critical", "serious")]
     page.screenshot(path=str(shot_dir / "inquiry-summary.png"), full_page=True)
@@ -149,7 +149,7 @@ def test_unconfirmed_member_draft_opens_in_another_browser(
     assert phone.url.endswith(draft_path)
     body = phone.locator("main").inner_text()
     assert "31" in body and "Sala gimnastyczna" in body
-    assert phone.get_by_role("button", name="Wyślij").is_disabled()
+    assert phone.get_by_role("button", name="Wyślij").is_enabled()
     violations = Axe().run(phone).response["violations"]
     assert not [v for v in violations if v["impact"] in ("critical", "serious")]
     phone.screenshot(path=str(shot_dir / "inquiry-draft-after-confirmation.png"), full_page=True)

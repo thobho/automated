@@ -11,16 +11,24 @@ from datetime import date, time, timedelta
 from time import time as epoch_now
 from typing import Any
 
+from django.conf import settings
 from django.db import transaction
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from apps.accounts.roles import can_create_inquiry
+from apps.analytics import services as analytics
 from apps.artists.models import Artist, Offer
 from apps.institutions import services as institution_services
 from apps.institutions.models import Institution, InstitutionMember
+from apps.notifications.models import Kind
+from apps.notifications.services import notify
 from apps.profiles.models import PublishedPage
 
-from .models import MAX_CHILDREN, DateKind, Inquiry, InquiryRecipient
+from .models import MAX_CHILDREN, DateKind, Inquiry, InquiryRecipient, InquiryStatus
+
+MAX_ARTISTS = 3  # D19
 
 STASH_KEY = "inquiry_drafts"
 STASHED_AT = "_stashed_at"
@@ -105,10 +113,40 @@ def clean_dates(values: dict[str, Any]) -> dict[str, Any]:
     return values
 
 
+class SendRefused(Exception):
+    """The inquiry cannot be sent or the artists cannot be chosen; `message` is Polish and safe
+    to show. Nothing was changed."""
+
+    def __init__(self, message):
+        super().__init__(str(message))
+        self.message = message
+
+
+def resolve_artists(slugs) -> list[Artist]:
+    """1 to MAX_ARTISTS distinct published artists, in the order given (D19). The server's own
+    check: the browser limit is only a convenience."""
+    slugs = list(slugs)
+    if not slugs:
+        raise SendRefused(_("Wybierz co najmniej jednego artystę."))
+    if len(slugs) > MAX_ARTISTS:
+        raise SendRefused(_("Zapytanie możesz wysłać najwyżej do 3 artystów naraz."))
+    if len(set(slugs)) != len(slugs):
+        raise SendRefused(_("Ten sam artysta został wybrany więcej niż raz."))
+    found = {a.slug: a for a in Artist.objects.published().filter(slug__in=slugs)}
+    if any(slug not in found for slug in slugs):
+        raise SendRefused(
+            _("Wybrany artysta nie jest już dostępny w katalogu. Wybierz innych artystów.")
+        )
+    return [found[slug] for slug in slugs]
+
+
 @transaction.atomic
-def save_draft(member: InstitutionMember, artist: Artist, values: dict[str, Any]) -> Inquiry:
-    """Store a validated draft owned by the member's institution (status draft, one recipient).
-    The caller has already run `rule_errors()`."""
+def save_draft(
+    member: InstitutionMember, artist: Artist | list[Artist], values: dict[str, Any]
+) -> Inquiry:
+    """Store a validated draft owned by the member's institution (status draft, one recipient
+    row per artist). The caller has already run `rule_errors()` and `resolve_artists()`."""
+    artists = [artist] if isinstance(artist, Artist) else list(artist)
     values = clean_dates(values)
     inquiry = Inquiry.objects.create(
         institution=member.institution,
@@ -125,8 +163,117 @@ def save_draft(member: InstitutionMember, artist: Artist, values: dict[str, Any]
         budget_pln=values.get("budget_pln"),
         notes=values.get("notes") or "",
     )
-    InquiryRecipient.objects.create(inquiry=inquiry, artist=artist)
+    InquiryRecipient.objects.bulk_create(
+        [InquiryRecipient(inquiry=inquiry, artist=a) for a in artists]
+    )
     return inquiry
+
+
+def send(user, inquiry_id: int) -> Inquiry | None:
+    """Send the user's institution's draft to its artists (US-5.2): `draft` -> `new` with a sent
+    time, one e-mail per recipient (catalog type 5) and one analytics event, in one transaction.
+
+    Returns None when the inquiry is not the user's institution's (the view gives 404). A repeated
+    call on an already sent inquiry changes and sends nothing and returns it. Raises
+    `SendRefused` (nothing changed) for an unconfirmed e-mail, a wrong number of artists, an
+    artist who is no longer published, or a date that has passed meanwhile."""
+    member = institution_services.member_for(user)
+    if member is None or not can_create_inquiry(user):
+        return None
+    with transaction.atomic():
+        inquiry = (
+            Inquiry.objects.select_for_update()
+            .filter(pk=inquiry_id, institution_id=member.institution_id)
+            .first()
+        )
+        if inquiry is None:
+            return None
+        if inquiry.status != InquiryStatus.DRAFT:
+            return inquiry
+        if not user.is_confirmed:
+            raise SendRefused(_("Potwierdź adres e-mail, zanim wyślesz zapytanie."))
+        recipients = list(inquiry.recipients.select_related("artist__user").order_by("pk"))
+        artists = [r.artist for r in recipients]
+        if not 1 <= len(artists) <= MAX_ARTISTS:
+            raise SendRefused(_("Zapytanie możesz wysłać do 1–3 artystów."))
+        live = set(
+            Artist.objects.published()
+            .filter(pk__in=[a.pk for a in artists], user__is_active=True)
+            .values_list("pk", flat=True)
+        )
+        for artist in artists:
+            if artist.pk not in live:
+                raise SendRefused(
+                    _("Artysta „%(name)s” nie jest już dostępny w katalogu. Nic nie wysłano.")
+                    % {"name": artist.name}
+                )
+        errors = rule_errors(
+            {
+                "date_kind": inquiry.date_kind,
+                "date_from": inquiry.date_from,
+                "date_to": inquiry.date_to,
+                "children_count": inquiry.children_count,
+                "offer": inquiry.offer_id,
+            },
+            artists[0],
+        )
+        if errors:
+            raise SendRefused(next(iter(errors.values())))
+        now = timezone.now()
+        inquiry.status = InquiryStatus.NEW
+        inquiry.sent_at = inquiry.updated_at = now
+        inquiry.save(update_fields=["status", "sent_at", "updated_at"])
+        url = f"{settings.SITE_URL}{reverse('inquiries:received', args=[inquiry.pk])}"
+        for recipient in recipients:
+            notify(
+                Kind.NEW_INQUIRY,
+                f"new_inquiry:{recipient.pk}",
+                recipient.artist.user,
+                {"cta_url": url, "artist_count": len(artists)},
+            )
+        analytics.track(
+            "inquiry_sent",
+            actor=user,
+            obj=inquiry,
+            inquiry_id=inquiry.pk,
+            artist_count=len(artists),
+        )
+    return inquiry
+
+
+def sent_for(user, inquiry_id: int) -> Inquiry | None:
+    """A sent inquiry of the user's own institution (for the confirmation page), else None."""
+    inquiry = draft_for(user, inquiry_id)
+    if inquiry is None or inquiry.status == InquiryStatus.DRAFT:
+        return None
+    return inquiry
+
+
+def contacts_of(inquiry: Inquiry) -> list[tuple[Artist, str]]:
+    """Each recipient and the contact revealed to the institution (D9): the artist's account
+    e-mail. Call only for an inquiry that `sent_for()` returned; this is the one place a contact
+    leaves the artist's account."""
+    return [(a, a.user.email) for a in _artists(inquiry, with_user=True)]
+
+
+def received_for(user, inquiry_id: int) -> tuple[Inquiry, Artist] | None:
+    """A sent inquiry and the artist of `user` among its recipients, else None (404)."""
+    row = (
+        InquiryRecipient.objects.select_related("inquiry__institution", "inquiry__offer", "artist")
+        .filter(inquiry_id=inquiry_id, artist__user=user)
+        .exclude(inquiry__status=InquiryStatus.DRAFT)
+        .first()
+    )
+    return (row.inquiry, row.artist) if row else None
+
+
+def recipient_count(inquiry: Inquiry) -> int:
+    return inquiry.recipients.count()
+
+
+def _artists(inquiry: Inquiry, *, with_user: bool = False) -> list[Artist]:
+    related = "artist__user" if with_user else "artist"
+    return [r.artist for r in inquiry.recipients.select_related(related).order_by("pk")]
 
 
 def draft_for(user, inquiry_id: int) -> Inquiry | None:
@@ -142,7 +289,7 @@ def draft_for(user, inquiry_id: int) -> Inquiry | None:
 
 
 def recipients_of(inquiry: Inquiry) -> list[Artist]:
-    return [r.artist for r in inquiry.recipients.select_related("artist")]
+    return _artists(inquiry)
 
 
 # --- the session stash --------------------------------------------------------------------------

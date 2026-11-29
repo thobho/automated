@@ -4,8 +4,9 @@
 {% block title %}{% translate "Zapytanie do artysty" %} – {% translate "Artyści dla szkół" %}{% endblock %}
 
 {% block content %}
-  <h1>{% translate "Zapytanie do artysty" %}: {{ artist.name }}</h1>
-  <p>{% translate "Opisz swoją potrzebę. Dane kontaktowe artysty zobaczysz dopiero po wysłaniu zapytania i jego akceptacji." %}</p>
+  <h1>{% if many %}{% translate "Zapytanie do artystów" %}{% else %}{% translate "Zapytanie do artysty" %}{% endif %}: {{ names }}</h1>
+  <p>{% translate "Opisz swoją potrzebę. Dane kontaktowe wybranych artystów zobaczysz od razu po wysłaniu zapytania." %}</p>
+  {% if many %}<p id="many-note">{% translate "To samo zapytanie trafi do wszystkich wybranych artystów, a każdy z nich zobaczy, że dostało je kilka osób." %}</p>{% endif %}
   {% if anonymous %}
     <p id="login-note">{% translate "Wypełnij formularz, a potem zaloguj się lub załóż konto placówki. Wpisane dane zachowamy w tej przeglądarce." %}</p>
   {% elif unconfirmed %}
@@ -14,7 +15,7 @@
   {% if form.errors %}
     <p id="form-error" role="alert">{% translate "Popraw zaznaczone pola i spróbuj ponownie." %}</p>
   {% endif %}
-  <form method="post" action="{% url 'inquiries:new' artist.slug %}" novalidate>
+  <form method="post" action="{{ action }}" novalidate>
     {% csrf_token %}
     <fieldset>
       <legend>{{ form.date_kind.label }}</legend>
