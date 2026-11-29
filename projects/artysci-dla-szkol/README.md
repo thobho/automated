@@ -38,7 +38,7 @@ Docker with Compose, and uv). Run from this folder.
 | `make up-lite` | `postgres:17` (shared_buffers 64MB, 256m limit) + Mailpit (64m). Fits a 4 GB machine. |
 | `make web` | migrate, then `runserver` natively on `127.0.0.1:18001` (talks to the lite stack) |
 | `make worker` | native Procrastinate worker on all queues (see "Background jobs") |
-| `make seed` | synthetic data, idempotent: 10 artists, 5 institutions with their roles (`@example.invalid`, no passwords), 6 synthetic RSPO entries, placeholder v1 of each legal document ("PROJEKT – tekst zastępczy…") |
+| `make seed` | synthetic data, idempotent: 10 artists, 5 institutions with their roles (`@example.invalid`, no passwords), 6 synthetic RSPO entries, 3 synthetic inquiries, placeholder v1 of each legal document ("PROJEKT – tekst zastępczy…") |
 | `make up-full` | lite + MinIO + `web` (gunicorn) and `worker` containers built from `Dockerfile` |
 | `make down` | stop and remove all containers (data stays in the state dir) |
 | `make test` / `make lint` | pytest with coverage / ruff + format check + migrations check |
@@ -394,7 +394,9 @@ Code in `apps/accounts/roles.py` (rules) and `apps/accounts/permissions.py` (vie
   add the row with the route. `uv run pytest -k "permission or role" -v` prints how many routes it
   covered.
 - `make seed` gives the seed accounts their roles: `artysta01..10` have an artist record,
-  `szkola01..05` are members of institutions made from the synthetic RSPO rows.
+  `szkola01..05` are members of institutions made from the synthetic RSPO rows. It also creates
+  three synthetic inquiries from `szkola01..03` to `artysta01..03` (one `draft` with 1 artist,
+  one `new` with 1 and one `new` with 3), marks those demo artists published and queues no e-mail.
 
 ## Legal documents (US-8.1)
 
