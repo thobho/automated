@@ -37,6 +37,8 @@ ARGUMENTS = {
     "artists:website_import_status": {"import_id": 999999},
     "profiles:public": {"slug": "nie-ma-takiej"},
     "profiles:shared_preview": {"token": "nie-ma-takiego"},
+    "inquiries:new": {"slug": "nie-ma-takiej"},
+    "inquiries:detail": {"inquiry_id": 999999},
 }
 
 #: URL name -> expected answer for (anonymous, artist, institution, admin)
@@ -107,6 +109,9 @@ MATRIX = {
     "institutions:register": ("200", "200", "200", "200"),
     "institutions:rspo_suggestions": ("200", "200", "200", "200"),
     "institutions:start": ("login", "403", "200", "403"),
+    # the form is open to visitors (their values are kept for login); unknown slug = 404
+    "inquiries:new": ("404", "403", "404", "403"),
+    "inquiries:detail": ("login", "403", "404", "403"),  # unknown id (or foreign draft) = 404
 }
 
 
