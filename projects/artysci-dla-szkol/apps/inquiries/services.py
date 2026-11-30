@@ -632,6 +632,7 @@ SEED_INQUIRIES = (
         "approx_hour": None,
         "budget_pln": 900,
         "notes": "Potrzebny dostęp do prądu i nagłośnienia w sali.",
+        "read": True,
     },
     {
         "member": 3,
@@ -645,8 +646,15 @@ SEED_INQUIRIES = (
         "approx_hour": time(10, 0),
         "budget_pln": 1500,
         "notes": "Zajęcia w auli; uczniowie siedzą w rzędach.",
+        # US-5.4 demo: one recipient answers with an offer, the next declines, the last stays new.
+        "answers": ("offer", "decline"),
     },
 )
+
+#: The seeded offer's short Polish sentences, without names of people.
+SEED_OFFER_PRICE = Decimal("1500.00")
+SEED_OFFER_INCLUDES = "Warsztat dla klasy oraz krótka rozmowa z uczniami."
+SEED_OFFER_CONDITIONS = "Dojazd po stronie artysty; sala z projektorem i tablicą."
 
 
 def _seed_member(number: int) -> InstitutionMember | None:
@@ -679,11 +687,54 @@ def _published_seed_artist(number: int) -> Artist | None:
     return artist
 
 
+def _seed_answers(inquiry: Inquiry, recipients: list[InquiryRecipient], answers) -> None:
+    """Write the demo answers (`offer`, `decline`) straight to the tables, one per recipient in
+    order (US-5.4). Deliberately not `send_offer` / `decline`: seeding queues no e-mail and
+    records no analytics event. `get_or_create` keeps a second run a no-op, and a recipient
+    without an entry stays `new` and unread."""
+    now = timezone.now()
+    proposed = inquiry.date_from or today() + timedelta(days=30)
+    valid_until = today() + timedelta(days=OFFER_VALID_DAYS)
+    for recipient, answer in zip(recipients, answers, strict=False):
+        if answer == "offer":
+            _, created = RecipientOffer.objects.get_or_create(
+                recipient=recipient,
+                defaults={
+                    "price_pln": SEED_OFFER_PRICE,
+                    "billing_form": BillingForm.VAT_INVOICE,
+                    "includes": SEED_OFFER_INCLUDES,
+                    "conditions": SEED_OFFER_CONDITIONS,
+                    "proposed_date": proposed,
+                    "valid_until": valid_until,
+                    "created_at": now,
+                },
+            )
+            status = RecipientStatus.OFFER_SENT
+        elif answer == "decline":
+            _, created = RecipientDecline.objects.get_or_create(
+                recipient=recipient,
+                defaults={
+                    "reason": DeclineReason.OUT_OF_AREA,
+                    "comment": "",
+                    "created_at": now,
+                },
+            )
+            status = RecipientStatus.DECLINED
+        else:
+            continue
+        if created or recipient.status == RecipientStatus.NEW:
+            recipient.status = status
+            recipient.save(update_fields=["status"])
+
+
 def seed_inquiries() -> int:
     """Three synthetic inquiries from seeded institution members to seeded published artists
     (idempotent; run after `seed_users`, `seed_artists` and `seed_members`). Returns how many
-    were created. It writes the rows directly: no send service and no notification is called, so
-    the seed queues no e-mail."""
+    were created. One recipient of the three-artist inquiry has a demo offer, the next a decline
+    and the last stays unread `new` (US-5.4); the single-artist one is marked read. It writes the
+    rows directly: no send service and no notification is called, so the seed queues no e-mail
+    and records no analytics event. An already seeded inquiry (an older database) gets the
+    answers and read marks added, so `make seed` still shows the demo."""
     created = 0
     now = timezone.now()
     start = today()
@@ -694,28 +745,37 @@ def seed_inquiries() -> int:
         artists = [_published_seed_artist(number) for number in spec["artists"]]
         if any(artist is None for artist in artists):
             continue
-        if Inquiry.objects.filter(author=member.user, notes=spec["notes"]).exists():
-            continue
-        date_from = start + timedelta(days=spec["days_ahead"])
-        date_to = date_from + timedelta(days=spec["range_days"]) if spec.get("range_days") else None
-        inquiry = Inquiry.objects.create(
-            institution=member.institution,
-            author=member.user,
-            status=spec["status"],
-            date_kind=spec["date_kind"],
-            date_from=date_from,
-            date_to=date_to,
-            approx_hour=spec.get("approx_hour"),
-            place=default_place(member.institution),
-            children_count=spec["children_count"],
-            age_group=spec["age_group"],
-            classes=spec["classes"],
-            budget_pln=spec.get("budget_pln"),
-            notes=spec["notes"],
-            sent_at=None if spec["status"] == InquiryStatus.DRAFT else now,
-        )
-        InquiryRecipient.objects.bulk_create(
-            [InquiryRecipient(inquiry=inquiry, artist=artist) for artist in artists]
-        )
-        created += 1
+        inquiry = Inquiry.objects.filter(author=member.user, notes=spec["notes"]).first()
+        if inquiry is None:
+            date_from = start + timedelta(days=spec["days_ahead"])
+            date_to = (
+                date_from + timedelta(days=spec["range_days"]) if spec.get("range_days") else None
+            )
+            inquiry = Inquiry.objects.create(
+                institution=member.institution,
+                author=member.user,
+                status=spec["status"],
+                date_kind=spec["date_kind"],
+                date_from=date_from,
+                date_to=date_to,
+                approx_hour=spec.get("approx_hour"),
+                place=default_place(member.institution),
+                children_count=spec["children_count"],
+                age_group=spec["age_group"],
+                classes=spec["classes"],
+                budget_pln=spec.get("budget_pln"),
+                notes=spec["notes"],
+                sent_at=None if spec["status"] == InquiryStatus.DRAFT else now,
+            )
+            recipients = InquiryRecipient.objects.bulk_create(
+                [InquiryRecipient(inquiry=inquiry, artist=artist) for artist in artists]
+            )
+            created += 1
+        else:
+            recipients = list(inquiry.recipients.order_by("pk"))
+        if spec.get("read"):
+            InquiryRecipient.objects.filter(
+                pk__in=[recipient.pk for recipient in recipients], read_at__isnull=True
+            ).update(read_at=now)
+        _seed_answers(inquiry, recipients, spec.get("answers", ()))
     return created
