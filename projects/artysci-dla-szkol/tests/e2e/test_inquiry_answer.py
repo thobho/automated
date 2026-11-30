@@ -97,7 +97,7 @@ def test_artist_sends_an_offer_and_the_institution_sees_it(browser, base_url, da
     school = _login(
         browser, base_url, data["school_token"], f"/zapytania/{data['inquiry']}/wyslane/"
     )
-    text = school.locator("#answers").inner_text()
+    text = school.locator("#compare").inner_text()
     assert data["name"] in text and "1200,00 zł" in text and "faktura VAT" in text
     violations = Axe().run(school).response["violations"]
     assert not [v for v in violations if v["impact"] in ("critical", "serious")]

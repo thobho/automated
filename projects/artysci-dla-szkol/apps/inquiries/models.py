@@ -15,6 +15,7 @@ class InquiryStatus(models.TextChoices):
 
     DRAFT = "draft", _("szkic")
     NEW = "new", _("nowe")
+    ACCEPTED = "accepted", _("zaakceptowane")
 
 
 class DateKind(models.TextChoices):
