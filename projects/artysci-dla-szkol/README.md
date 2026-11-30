@@ -458,13 +458,13 @@ opt-out rule is stored, not applied yet (US-7.3).
 | 3 | `profile_status` | artist | no | yes (generation ready / needs attention) |
 | 4 | `profile_published` | artist | no | yes (publish, withdraw) |
 | 5 | `new_inquiry` | artist | no | template only |
-| 6 | `inquiry_reminder` | artist | no | template only |
+| 6 | `inquiry_reminder` | artist | no | yes (hourly job, 48 h without an answer, US-5.7) |
 | 7 | `offer_received` | institution | no | template only |
 | 8 | `offer_accepted` | both parties | no | template only |
 | 9 | `other_artist_chosen` | artist | no | template only |
-| 10 | `inquiry_expired` | both parties | no | template only |
+| 10 | `inquiry_expired` | both parties | no | yes (hourly job: inquiry after 14 days, offer after valid-until, US-5.7) |
 | 11 | `cancelled` | other party | no | template only |
-| 12 | `performance_check` | both parties | no | template only |
+| 12 | `performance_check` | both parties | no | yes (daily job, the day after the performance, US-5.7) |
 | 13 | `thread_message` | other party | yes (grouped, D27) | template only |
 | 14 | `notice_match` | artist | yes: immediately / daily / off | template only |
 | 15 | `notice_offer` | institution | yes: immediately / daily | template only |

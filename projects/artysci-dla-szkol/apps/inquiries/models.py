@@ -97,6 +97,13 @@ class RecipientStatus(models.TextChoices):
     NOT_PERFORMED = "not_performed", _("niezrealizowane")
 
 
+CHOSEN_STATUSES = (
+    RecipientStatus.ACCEPTED,
+    RecipientStatus.PERFORMED,
+    RecipientStatus.NOT_PERFORMED,
+)
+
+
 class InquiryRecipient(models.Model):
     """One artist an inquiry goes to. A separate row so US-5.2 can add up to 3 (D19); it carries
     that artist's own status and when they first opened the inquiry (US-5.3)."""
@@ -108,6 +115,8 @@ class InquiryRecipient(models.Model):
         _("status"), max_length=16, choices=RecipientStatus.choices, default=RecipientStatus.NEW
     )
     read_at = models.DateTimeField(_("otwarto"), null=True, blank=True)
+    # US-5.7: when both sides were asked "Czy występ się odbył?" (set once by the daily job)
+    performance_asked_at = models.DateTimeField(_("zapytano o występ"), null=True, blank=True)
 
     class Meta:
         verbose_name = _("adresat zapytania")
@@ -121,6 +130,11 @@ class InquiryRecipient(models.Model):
 
     def __str__(self) -> str:
         return f"InquiryRecipient {self.pk}"
+
+    @property
+    def is_chosen(self) -> bool:
+        """The offer the institution accepted, whatever happened after (D20, D22)."""
+        return self.status in CHOSEN_STATUSES
 
 
 class BillingForm(models.TextChoices):
@@ -179,3 +193,34 @@ class RecipientDecline(models.Model):
 
     def __str__(self) -> str:
         return f"RecipientDecline {self.pk}"
+
+
+class Side(models.TextChoices):
+    INSTITUTION = "institution", _("placówka")
+    ARTIST = "artist", _("artysta")
+
+
+class PerformanceAnswer(models.Model):
+    """One side's answer to "Czy występ się odbył?" (US-5.7, D22). Written only by
+    `lifecycle.answer_performance()`. Only the institution's answer sets the recipient's final
+    status; the artist's is stored and shown to both sides."""
+
+    recipient = models.ForeignKey(
+        InquiryRecipient, on_delete=models.CASCADE, related_name="performance_answers"
+    )
+    side = models.CharField(_("strona"), max_length=16, choices=Side)
+    performed = models.BooleanField(_("występ się odbył"))
+    answered_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+"
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        verbose_name = _("odpowiedź o występie")
+        verbose_name_plural = _("odpowiedzi o występie")
+        constraints = [
+            models.UniqueConstraint(fields=("recipient", "side"), name="performance_answer_unique")
+        ]
+
+    def __str__(self) -> str:
+        return f"PerformanceAnswer {self.pk}"

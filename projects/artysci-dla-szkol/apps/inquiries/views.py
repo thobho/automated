@@ -15,7 +15,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from apps.accounts.permissions import role_required
 from apps.institutions import services as institution_services
 
-from . import services
+from . import lifecycle, services
 from .forms import DeclineForm, InquiryForm, OfferForm
 from .models import InquiryStatus, RecipientStatus
 
@@ -161,6 +161,7 @@ def sent(request, inquiry_id):
             ),
             "others": [r for r in answers if not hasattr(r, "offer_answer")],
             "decidable": inquiry.status != InquiryStatus.ACCEPTED,
+            "performance_link": lifecycle.performance_due(request.user, inquiry.pk),
         },
     )
 
@@ -241,9 +242,8 @@ def _received_page(request, row, *, offer_form=None, decline_form=None, status=2
         "can_answer": row.status == RecipientStatus.NEW,
         "offer_answer": getattr(row, "offer_answer", None),
         "decline_answer": getattr(row, "decline_answer", None),
-        "contact": services.institution_contact(inquiry)
-        if row.status == RecipientStatus.ACCEPTED
-        else None,
+        "contact": services.institution_contact(inquiry) if row.is_chosen else None,
+        "performance_link": lifecycle.performance_due(request.user, inquiry.pk),
     }
     if context["can_answer"]:
         context["offer_form"] = offer_form or OfferForm(
@@ -304,6 +304,45 @@ def decline(request, inquiry_id):
     """The artist declines with a reason (US-5.4)."""
     return _answer(
         request, inquiry_id, DeclineForm, services.decline, _("Odmowa została wysłana placówce.")
+    )
+
+
+@never_cache
+@role_required("artist", "institution")
+@require_http_methods(["GET", "HEAD", "POST"])
+def performance(request, inquiry_id):
+    """ "Czy występ się odbył?" (US-5.7, D22): the artist and the institution of the accepted
+    offer, once the performance date has passed. POST stores the viewer's answer; only the
+    institution's answer sets the final status. Everyone else gets 404."""
+    if request.method == "POST":
+        answer = request.POST.get("answer")
+        if answer not in ("yes", "no"):
+            messages.error(request, _("Wybierz jedną z odpowiedzi."))
+            return redirect("inquiries:performance", inquiry_id=inquiry_id)
+        try:
+            case = lifecycle.answer_performance(request.user, inquiry_id, answer == "yes")
+        except lifecycle.PerformanceRefused as refused:
+            messages.error(request, refused.message)
+            return redirect("inquiries:performance", inquiry_id=inquiry_id)
+        if case is None:
+            raise Http404
+        messages.success(request, _("Dziękujemy, odpowiedź została zapisana."))
+        return redirect("inquiries:performance", inquiry_id=inquiry_id)
+    case = lifecycle.performance_case(request.user, inquiry_id)
+    if case is None:
+        raise Http404
+    return render(
+        request,
+        "inquiries/performance.html",
+        {
+            "case": case,
+            "inquiry": case.recipient.inquiry,
+            "date": services.performance_date(case.recipient),
+            "back_url": reverse(
+                "inquiries:received" if case.side == "artist" else "inquiries:sent",
+                args=[inquiry_id],
+            ),
+        },
     )
 
 

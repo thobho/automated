@@ -12,6 +12,8 @@
   <p id="recipient-count">{% blocktranslate count n=artist_count %}To zapytanie dostałeś tylko Ty.{% plural %}To samo zapytanie dostało {{ n }} artystów (w tym Ty).{% endblocktranslate %}</p>
   {% include "inquiries/_details.html" %}
 
+  {% if performance_link %}<p><a href="{% url 'inquiries:performance' inquiry.pk %}" id="performance-link">{% translate "Czy występ się odbył?" %}</a></p>{% endif %}
+
   {% if contact %}
     <section aria-labelledby="contact-heading" id="institution-contact">
       <h2 id="contact-heading">{% translate "Kontakt do placówki" %}</h2>

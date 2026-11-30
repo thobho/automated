@@ -19,6 +19,7 @@ urlpatterns = [
         views.accept,
         name="accept",
     ),
+    path("zapytania/<int:inquiry_id>/wystep/", views.performance, name="performance"),
     path(
         "zapytania/<int:inquiry_id>/adresaci/<int:recipient_id>/odrzuc/",
         views.reject,
