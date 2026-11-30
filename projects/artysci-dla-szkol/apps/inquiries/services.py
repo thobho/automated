@@ -20,13 +20,15 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from apps.accounts import services as accounts
 from apps.accounts.roles import can_create_inquiry
 from apps.analytics import services as analytics
-from apps.artists.models import Artist, Offer
+from apps.artists.models import Artist, Offer, PublicationStatus
 from apps.institutions import services as institution_services
 from apps.institutions.models import Institution, InstitutionMember
 from apps.notifications.models import Kind
 from apps.notifications.services import notify
+from apps.profiles import publication
 from apps.profiles.models import PublishedPage
 
 from .models import (
@@ -397,3 +399,123 @@ def drop_stash(session, slug: str) -> None:
     drafts = dict(session.get(STASH_KEY, {}))
     if drafts.pop(slug, None) is not None:
         session[STASH_KEY] = drafts
+
+
+# --- seed data --------------------------------------------------------------------------------
+
+#: Synthetic inquiries for `make seed`: one draft and two sent ones (US-5.2 demo). Children
+#: stay between 20 and 60, notes are generic Polish room notes without any names.
+SEED_INQUIRIES = (
+    {
+        "member": 1,
+        "artists": (1,),
+        "status": InquiryStatus.DRAFT,
+        "date_kind": DateKind.SPECIFIC,
+        "days_ahead": 14,
+        "children_count": 24,
+        "age_group": "grades_0_3",
+        "classes": "klasy 1-3",
+        "approx_hour": time(9, 30),
+        "budget_pln": 700,
+        "notes": "Sala z projektorem i tablicą; prosimy o wcześniejsze przybycie.",
+    },
+    {
+        "member": 2,
+        "artists": (2,),
+        "status": InquiryStatus.NEW,
+        "date_kind": DateKind.RANGE,
+        "days_ahead": 28,
+        "range_days": 2,
+        "children_count": 36,
+        "age_group": "grades_4_6",
+        "classes": "klasy 4-6",
+        "approx_hour": None,
+        "budget_pln": 900,
+        "notes": "Potrzebny dostęp do prądu i nagłośnienia w sali.",
+    },
+    {
+        "member": 3,
+        "artists": (1, 2, 3),
+        "status": InquiryStatus.NEW,
+        "date_kind": DateKind.SPECIFIC,
+        "days_ahead": 42,
+        "children_count": 48,
+        "age_group": "grades_7_8",
+        "classes": "klasy 7-8",
+        "approx_hour": time(10, 0),
+        "budget_pln": 1500,
+        "notes": "Zajęcia w auli; uczniowie siedzą w rzędach.",
+    },
+)
+
+
+def _seed_member(number: int) -> InstitutionMember | None:
+    return (
+        InstitutionMember.objects.select_related("institution", "user")
+        .filter(user__email=f"szkola{number:02d}@{accounts.SEED_DOMAIN}")
+        .first()
+    )
+
+
+def _published_seed_artist(number: int) -> Artist | None:
+    """A seeded artist marked published for the demo, or None when it is missing or withdrawn.
+
+    The seed writes the status directly on purpose: `publication.publish()` sends a notification
+    (and needs a generated profile, offers and statements), while seeding must queue no e-mail.
+    """
+    artist = Artist.objects.filter(
+        user__email=f"artysta{number:02d}@{accounts.SEED_DOMAIN}"
+    ).first()
+    if artist is None or artist.publication_status == PublicationStatus.WITHDRAWN:
+        return None
+    if artist.publication_status != PublicationStatus.PUBLISHED:
+        artist.publication_status = PublicationStatus.PUBLISHED
+        artist.published_at = timezone.now()
+        fields = ["publication_status", "published_at"]
+        if not artist.slug:
+            artist.slug = publication.generate_slug(artist.name)
+            fields.append("slug")
+        artist.save(update_fields=fields)
+    return artist
+
+
+def seed_inquiries() -> int:
+    """Three synthetic inquiries from seeded institution members to seeded published artists
+    (idempotent; run after `seed_users`, `seed_artists` and `seed_members`). Returns how many
+    were created. It writes the rows directly: no send service and no notification is called, so
+    the seed queues no e-mail."""
+    created = 0
+    now = timezone.now()
+    start = today()
+    for spec in SEED_INQUIRIES:
+        member = _seed_member(spec["member"])
+        if member is None:
+            continue
+        artists = [_published_seed_artist(number) for number in spec["artists"]]
+        if any(artist is None for artist in artists):
+            continue
+        if Inquiry.objects.filter(author=member.user, notes=spec["notes"]).exists():
+            continue
+        date_from = start + timedelta(days=spec["days_ahead"])
+        date_to = date_from + timedelta(days=spec["range_days"]) if spec.get("range_days") else None
+        inquiry = Inquiry.objects.create(
+            institution=member.institution,
+            author=member.user,
+            status=spec["status"],
+            date_kind=spec["date_kind"],
+            date_from=date_from,
+            date_to=date_to,
+            approx_hour=spec.get("approx_hour"),
+            place=default_place(member.institution),
+            children_count=spec["children_count"],
+            age_group=spec["age_group"],
+            classes=spec["classes"],
+            budget_pln=spec.get("budget_pln"),
+            notes=spec["notes"],
+            sent_at=None if spec["status"] == InquiryStatus.DRAFT else now,
+        )
+        InquiryRecipient.objects.bulk_create(
+            [InquiryRecipient(inquiry=inquiry, artist=artist) for artist in artists]
+        )
+        created += 1
+    return created

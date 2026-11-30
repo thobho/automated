@@ -82,7 +82,7 @@ class Inquiry(models.Model):
 
 
 class RecipientStatus(models.TextChoices):
-    """One artist's own status of an inquiry (E5 lifecycle, D137). Each of up to 3 artists answers
+    """One artist's own status of an inquiry (E5 lifecycle, D138). Each of up to 3 artists answers
     separately. Only `new` is set so far; later stories (US-5.4 ...) set the rest."""
 
     NEW = "new", _("nowe")
@@ -115,7 +115,7 @@ class InquiryRecipient(models.Model):
             models.UniqueConstraint(fields=("inquiry", "artist"), name="inquiry_recipient_unique")
         ]
         # the inbox: one artist's recipient rows (optionally one status); the sent time lives on
-        # the inquiry and is joined by primary key, so this index serves the lookup (D137)
+        # the inquiry and is joined by primary key, so this index serves the lookup (D138)
         indexes = [models.Index(fields=("artist", "status"), name="inqrecipient_inbox")]
 
     def __str__(self) -> str:
