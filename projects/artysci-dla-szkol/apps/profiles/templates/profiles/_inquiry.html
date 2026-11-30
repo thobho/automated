@@ -2,6 +2,11 @@
 <section id="inquiry" aria-labelledby="inquiry-h">
   <h2 id="inquiry-h">{% translate "Sprawdź termin" %}</h2>
   <p>{% translate "Zapytaj, czy artysta ma wolny termin w Twojej placówce." %}</p>
-  {# Placeholder target: the inquiry form is another story. No public phone or e-mail (D9). #}
-  <a class="button" href="#inquiry">{% translate "Sprawdź termin" %}</a>
+  {# The form is for the published page only; no public phone or e-mail (D9). #}
+  {% if content.inquiry_slug %}
+    <a class="button" href="{% url 'inquiries:new' content.inquiry_slug %}">{% translate "Sprawdź termin" %}</a>
+  {% else %}
+    <button type="button" class="button" disabled aria-describedby="inquiry-note">{% translate "Sprawdź termin" %}</button>
+    <p class="inquiry__note" id="inquiry-note">{% translate "Przycisk zadziała po publikacji strony." %}</p>
+  {% endif %}
 </section>

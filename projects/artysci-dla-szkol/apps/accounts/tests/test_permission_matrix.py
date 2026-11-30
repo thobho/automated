@@ -44,6 +44,8 @@ ARGUMENTS = {
     "inquiries:received": {"inquiry_id": 999999},
     "inquiries:offer": {"inquiry_id": 999999},
     "inquiries:decline": {"inquiry_id": 999999},
+    "inquiries:accept": {"inquiry_id": 999999, "recipient_id": 999999},
+    "inquiries:reject": {"inquiry_id": 999999, "recipient_id": 999999},
 }
 
 #: URL name -> expected answer for (anonymous, artist, institution, admin)
@@ -126,6 +128,9 @@ MATRIX = {
     # US-5.4: POST only, the recipient artist only (GET = 405 for an artist)
     "inquiries:offer": ("login", "405", "403", "403"),
     "inquiries:decline": ("login", "405", "403", "403"),
+    # US-5.5: the sending institution's members only; unknown rows = 404; reject is POST only
+    "inquiries:accept": ("login", "403", "404", "403"),
+    "inquiries:reject": ("login", "403", "405", "403"),
 }
 
 

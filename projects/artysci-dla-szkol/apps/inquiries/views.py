@@ -17,14 +17,15 @@ from apps.institutions import services as institution_services
 
 from . import services
 from .forms import DeclineForm, InquiryForm, OfferForm
-from .models import RecipientStatus
+from .models import InquiryStatus, RecipientStatus
 
 
-def _form(request, artists, action):
+def _form(request, artists, action, offer=None):
     """The form for 1-3 resolved artists. An institution member gets a stored draft; if their
     e-mail is not confirmed yet they go to log in (which confirms it) with `next` pointing at
     that draft, so it opens in whichever browser they confirm in. An anonymous visitor gets
-    their values kept in the session and goes to log in, with `next` pointing back here."""
+    their values kept in the session and goes to log in, with `next` pointing back here.
+    `offer` preselects an offer on a fresh form; values kept in the session win over it."""
     key = "+".join(a.slug for a in artists)
     member = institution_services.member_for(request.user)
     ready = member is not None and request.user.is_confirmed
@@ -43,8 +44,12 @@ def _form(request, artists, action):
         status = 400
     else:
         initial = services.stashed(request.session, key)
-        if initial is None and member is not None:
-            initial = {"place": services.default_place(member.institution)}
+        if initial is None:
+            initial = {}
+            if member is not None:
+                initial["place"] = services.default_place(member.institution)
+            if offer is not None:
+                initial["offer"] = offer
         form = InquiryForm(initial=initial or {}, artist=artists[0], multiple=many)
         status = 200
     context = {
@@ -65,11 +70,15 @@ def _form(request, artists, action):
 @role_required("anonymous", "institution")
 @require_http_methods(["GET", "HEAD", "POST"])
 def new(request, slug):
-    """The form for one published artist (the profile page's button)."""
+    """The form for one published artist (the profile page's buttons). `?oferta=<id>` (an offer
+    card's link) preselects that offer when it is one of the artist's published offers."""
     artist = services.published_artist(slug)
     if artist is None:
         raise Http404
-    return _form(request, [artist], reverse("inquiries:new", args=[slug]))
+    offer = None
+    if request.method != "POST":
+        offer = services.preselected_offer(artist, request.GET.get("oferta"))
+    return _form(request, [artist], reverse("inquiries:new", args=[slug]), offer)
 
 
 @never_cache
@@ -138,15 +147,73 @@ def sent(request, inquiry_id):
     inquiry = services.sent_for(request.user, inquiry_id)
     if inquiry is None:
         raise Http404
+    answers = services.answers_of(inquiry)
     return render(
         request,
         "inquiries/sent.html",
         {
             "inquiry": inquiry,
             "contacts": services.contacts_of(inquiry),
-            "answers": services.answers_of(inquiry),
+            "answers": answers,
+            "offers": sorted(
+                (r for r in answers if hasattr(r, "offer_answer")),
+                key=lambda r: (r.offer_answer.price_pln, r.pk),
+            ),
+            "others": [r for r in answers if not hasattr(r, "offer_answer")],
+            "decidable": inquiry.status != InquiryStatus.ACCEPTED,
         },
     )
+
+
+@never_cache
+@role_required("institution")
+@require_http_methods(["GET", "HEAD", "POST"])
+def accept(request, inquiry_id, recipient_id):
+    """GET: the confirmation step with the D20 note. POST: accept the offer (preliminary
+    reservation). A refused decision (already accepted, expired, repeat) changes nothing and goes
+    back to the inquiry page with a Polish message."""
+    inquiry = services.sent_for(request.user, inquiry_id)
+    if inquiry is None or not request.user.is_confirmed:
+        raise Http404
+    if request.method == "POST":
+        try:
+            done = services.accept_offer(request.user, inquiry_id, recipient_id)
+        except services.DecisionRefused as refused:
+            messages.error(request, refused.message)
+            return redirect("inquiries:sent", inquiry_id=inquiry_id)
+        if done is None:
+            raise Http404
+        messages.success(
+            request, _("Oferta zaakceptowana jako wstępna rezerwacja. Wysłaliśmy e-maile.")
+        )
+        return redirect("inquiries:sent", inquiry_id=inquiry_id)
+    row = next((r for r in services.offers_of(inquiry) if r.pk == recipient_id), None)
+    if row is None:
+        raise Http404
+    if inquiry.status == InquiryStatus.ACCEPTED or row.status != RecipientStatus.OFFER_SENT:
+        messages.error(request, _("Ta oferta nie czeka już na decyzję. Nic nie zmieniono."))
+        return redirect("inquiries:sent", inquiry_id=inquiry_id)
+    return render(
+        request,
+        "inquiries/accept.html",
+        {"inquiry": inquiry, "row": row, "offer": row.offer_answer},
+    )
+
+
+@never_cache
+@role_required("institution")
+@require_POST
+def reject(request, inquiry_id, recipient_id):
+    """Reject one offer; nothing is e-mailed."""
+    try:
+        done = services.reject_offer(request.user, inquiry_id, recipient_id)
+    except services.DecisionRefused as refused:
+        messages.error(request, refused.message)
+        return redirect("inquiries:sent", inquiry_id=inquiry_id)
+    if done is None:
+        raise Http404
+    messages.success(request, _("Oferta została odrzucona."))
+    return redirect("inquiries:sent", inquiry_id=inquiry_id)
 
 
 @never_cache
@@ -174,6 +241,9 @@ def _received_page(request, row, *, offer_form=None, decline_form=None, status=2
         "can_answer": row.status == RecipientStatus.NEW,
         "offer_answer": getattr(row, "offer_answer", None),
         "decline_answer": getattr(row, "decline_answer", None),
+        "contact": services.institution_contact(inquiry)
+        if row.status == RecipientStatus.ACCEPTED
+        else None,
     }
     if context["can_answer"]:
         context["offer_form"] = offer_form or OfferForm(

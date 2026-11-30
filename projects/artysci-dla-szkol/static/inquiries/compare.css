@@ -1,0 +1,17 @@
+/* Offer comparison (US-5.5): a real table on wide screens, stacked cards below 48em. */
+.compare { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+.compare th, .compare td { text-align: left; vertical-align: top; padding: .5rem .75rem; border: 1px solid #767676; }
+.compare thead th { background: #f2f2f2; }
+.compare tr.is-accepted th, .compare tr.is-accepted td, .compare td.is-accepted, .compare th.is-accepted { background: #e6f4ea; }
+.compare .actions form { display: inline; }
+.compare .actions button { min-height: 44px; min-width: 44px; }
+.visually-hidden { position: absolute; left: -9999px; }
+.accepted-card { border: 3px solid #0b6b2e; padding: 1rem; margin: 1rem 0; background: #e6f4ea; }
+
+@media (max-width: 48em) {
+  .compare, .compare tbody, .compare tr, .compare th, .compare td { display: block; width: 100%; }
+  .compare thead { position: absolute; left: -9999px; }
+  .compare tr { border: 1px solid #767676; margin-bottom: 1rem; }
+  .compare td { border: 0; border-top: 1px solid #ddd; }
+  .compare td::before { content: attr(data-label); display: block; font-weight: bold; }
+}

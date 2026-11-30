@@ -38,7 +38,7 @@ Docker with Compose, and uv). Run from this folder.
 | `make up-lite` | `postgres:17` (shared_buffers 64MB, 256m limit) + Mailpit (64m). Fits a 4 GB machine. |
 | `make web` | migrate, then `runserver` natively on `127.0.0.1:18001` (talks to the lite stack) |
 | `make worker` | native Procrastinate worker on all queues (see "Background jobs") |
-| `make seed` | synthetic data, idempotent: 10 artists, 5 institutions with their roles (`@example.invalid`, no passwords), 6 synthetic RSPO entries, 3 synthetic inquiries, placeholder v1 of each legal document ("PROJEKT – tekst zastępczy…") |
+| `make seed` | synthetic data, idempotent: 10 artists, 5 institutions with their roles (`@example.invalid`, no passwords), 6 synthetic RSPO entries, 3 synthetic inquiries (one demo offer, one decline, read marks), placeholder v1 of each legal document ("PROJEKT – tekst zastępczy…") |
 | `make up-full` | lite + MinIO + `web` (gunicorn) and `worker` containers built from `Dockerfile` |
 | `make down` | stop and remove all containers (data stays in the state dir) |
 | `make test` / `make lint` | pytest with coverage / ruff + format check + migrations check |
@@ -396,7 +396,11 @@ Code in `apps/accounts/roles.py` (rules) and `apps/accounts/permissions.py` (vie
 - `make seed` gives the seed accounts their roles: `artysta01..10` have an artist record,
   `szkola01..05` are members of institutions made from the synthetic RSPO rows. It also creates
   three synthetic inquiries from `szkola01..03` to `artysta01..03` (one `draft` with 1 artist,
-  one `new` with 1 and one `new` with 3), marks those demo artists published and queues no e-mail.
+  one `new` with 1 and one `new` with 3). On the three-artist `new` inquiry the first artist has
+  a demo offer (1500,00 zł gross, faktura VAT, valid 14 days), the second a decline ("poza
+  obszarem") and the third an unread `new`; the single-artist `new` inquiry is marked read. The
+  seed writes those rows directly (no `send_offer` / `decline`, so no e-mail and no analytics
+  event), marks those demo artists published and queues no e-mail.
 
 ## Legal documents (US-8.1)
 
@@ -1284,6 +1288,21 @@ belongs to the artist and is published).
 - A field with an error has `aria-invalid="true"` and `aria-describedby` pointing at its message.
 - Browser test: `tests/e2e/test_inquiry_form.py`.
 
+### "Sprawdź termin" on the artist page (US-3.5)
+- On the published page `/artysci/<slug>/` the three "Sprawdź termin" buttons (top, inquiry
+  section, pinned phone button) open `/zapytania/nowe/<slug>/`; each offer card has "Zapytaj o tę
+  ofertę" → `/zapytania/nowe/<slug>/?oferta=<offer id>`.
+- `services.preselected_offer()` accepts the parameter only for a published offer of that artist
+  (same rule as the form: the title is on the publication snapshot). Anything else (another
+  artist's or an unpublished offer, an unknown id, text) is ignored: 200, no offer chosen. Values
+  kept in the session (the login round trip) win over the parameter; `next` keeps `?oferta=`.
+- An offer renamed or deleted after publication loses its link until the page is updated.
+- On the owner's preview and private preview links the section shows a disabled button with
+  "Przycisk zadziała po publikacji strony." (top and pinned buttons scroll to it), so nobody lands
+  on a 404. Still no e-mail or phone on the page (D9).
+- Tests: `apps/profiles/tests/test_inquiry_links.py`, `apps/inquiries/tests/test_offer_link.py`,
+  browser test `tests/e2e/test_inquiry_links.py`.
+
 ### Sending an inquiry (US-5.2, D136)
 - In the catalog an institution user ticks up to 3 artists ("Zapytaj"); the choice is kept in the URL
   (`?artysta=<slug>&artysta=<slug>`), so filters and pages keep it. "Zapytaj wybranych" opens
@@ -1323,3 +1342,21 @@ belongs to the artist and is published).
   (response hours) and `inquiry_declined` (reason), no price or personal data.
 - The institution sees every answer on `/zapytania/<id>/wyslane/`.
 - Tests: `apps/inquiries/tests/test_answers.py`, browser test `tests/e2e/test_inquiry_answer.py`.
+
+### Institution decision (US-5.5)
+
+- On `/zapytania/<id>/wyslane/` the offers are compared side by side (a real table, one column per
+  offer: gross price, billing form, what it includes, conditions, proposed date, valid until; stacked
+  below 48 em). Declined and unanswered artists are listed below.
+- "Akceptuj" opens a confirmation page (D20: preliminary reservation; contract, invoice and payment
+  outside the platform); the POST there accepts. "Odrzuć" is a POST button. Both work without JavaScript.
+- `services.accept_offer` runs under a row lock on the inquiry: the chosen recipient becomes `accepted`,
+  other `new` / `offer_sent` recipients `rejected`, `declined` stays, the inquiry `accepted`; only one
+  acceptance per inquiry and only for an offer valid today or later (D140). `reject_offer` sets only
+  that recipient to `rejected` and sends no e-mail.
+- E-mails: `offer_accepted` to the artist and the author with a summary and the other side's contact,
+  `other_artist_chosen` to each artist moved to `rejected` (no name, no price). Events `offer_accepted`
+  and `offer_rejected` carry ids and hours only.
+- The accepted artist sees the institution contact on `/zapytania/<id>/otrzymane/`; nobody else does.
+- Tests: `apps/inquiries/tests/test_decision.py`, `test_decision_postgres.py` (parallel accepts),
+  browser test `tests/e2e/test_inquiry_decision.py`.

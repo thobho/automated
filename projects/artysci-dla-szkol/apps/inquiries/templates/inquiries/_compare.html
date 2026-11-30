@@ -1,0 +1,39 @@
+{% load i18n static %}{% comment %}Offers side by side (US-5.5): one column per offer, one row per fact. Expects `offers` (recipients with offer_answer), `inquiry`, `decidable`.{% endcomment %}
+<table class="compare" id="compare">
+  <caption>{% blocktranslate count n=offers|length %}Oferta artysty{% plural %}Porównanie ofert ({{ n }}){% endblocktranslate %}</caption>
+  <thead>
+    <tr>
+      <th scope="col"><span class="visually-hidden">{% translate "Cecha" %}</span></th>
+      {% for r in offers %}
+        <th scope="col" class="{% if r.status == 'accepted' %}is-accepted{% endif %}">
+          <a href="{% url 'profiles:public' r.artist.slug %}">{{ r.artist.name }}</a>
+          {% if r.status == "accepted" %}<br><strong>{% translate "Zaakceptowana" %}</strong>{% elif r.status == "rejected" %}<br>{% translate "Odrzucona" %}{% endif %}
+        </th>
+      {% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+    <tr><th scope="row">{% translate "Cena brutto" %}</th>{% for r in offers %}<td data-label="{{ r.artist.name }}">{{ r.offer_answer.price_pln|floatformat:2 }} zł</td>{% endfor %}</tr>
+    <tr><th scope="row">{% translate "Forma rozliczenia" %}</th>{% for r in offers %}<td data-label="{{ r.artist.name }}">{{ r.offer_answer.get_billing_form_display }}</td>{% endfor %}</tr>
+    <tr><th scope="row">{% translate "Co obejmuje cena" %}</th>{% for r in offers %}<td data-label="{{ r.artist.name }}">{{ r.offer_answer.includes|linebreaksbr }}</td>{% endfor %}</tr>
+    <tr><th scope="row">{% translate "Warunki" %}</th>{% for r in offers %}<td data-label="{{ r.artist.name }}">{{ r.offer_answer.conditions|linebreaksbr|default:"–" }}</td>{% endfor %}</tr>
+    <tr><th scope="row">{% translate "Proponowany termin" %}</th>{% for r in offers %}<td data-label="{{ r.artist.name }}">{% if r.offer_answer.proposed_date %}{{ r.offer_answer.proposed_date|date:"j E Y" }}{% else %}–{% endif %}</td>{% endfor %}</tr>
+    <tr><th scope="row">{% translate "Oferta ważna do" %}</th>{% for r in offers %}<td data-label="{{ r.artist.name }}">{{ r.offer_answer.valid_until|date:"j E Y" }}</td>{% endfor %}</tr>
+    <tr><th scope="row">{% translate "Status" %}</th>{% for r in offers %}<td data-label="{{ r.artist.name }}">{{ r.get_status_display }}</td>{% endfor %}</tr>
+    {% if decidable %}
+      <tr class="actions"><th scope="row">{% translate "Decyzja" %}</th>
+        {% for r in offers %}
+          <td data-label="{{ r.artist.name }}">
+            {% if r.status == "offer_sent" %}
+              <a href="{% url 'inquiries:accept' inquiry.pk r.pk %}" class="button accept-link">{% blocktranslate with name=r.artist.name %}Akceptuj ofertę: {{ name }}{% endblocktranslate %}</a>
+              <form method="post" action="{% url 'inquiries:reject' inquiry.pk r.pk %}">
+                {% csrf_token %}
+                <button type="submit">{% blocktranslate with name=r.artist.name %}Odrzuć ofertę: {{ name }}{% endblocktranslate %}</button>
+              </form>
+            {% else %}–{% endif %}
+          </td>
+        {% endfor %}
+      </tr>
+    {% endif %}
+  </tbody>
+</table>

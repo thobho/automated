@@ -91,6 +91,16 @@ def published_offers(artist: Artist) -> list[Offer]:
     return list(Offer.objects.filter(artist=artist, title__in=titles))
 
 
+def preselected_offer(artist: Artist, raw: str | None) -> int | None:
+    """The offer named by the public page's "Zapytaj o tę ofertę" link (`?oferta=<id>`, US-3.5),
+    or None. Only a published offer of this artist counts; anything else (unknown id, another
+    artist's or an unpublished offer, not a number) is ignored without an error."""
+    if not raw or not (raw.isascii() and raw.isdigit()) or len(raw) > 18:
+        return None
+    offer_id = int(raw)
+    return offer_id if offer_id in {o.pk for o in published_offers(artist)} else None
+
+
 def default_place(institution: Institution) -> str:
     return f"{institution.name}, {institution.locality}"[:300]
 
@@ -563,6 +573,207 @@ def answers_of(inquiry: Inquiry) -> list[InquiryRecipient]:
     return list(rows.order_by("pk"))
 
 
+# --- the institution's decision (US-5.5, D20) -----------------------------------------------------
+
+
+class DecisionRefused(Exception):
+    """The institution cannot accept or reject (already decided, expired, not answered).
+    `message` is Polish and safe to show. Nothing was changed."""
+
+    def __init__(self, message):
+        super().__init__(str(message))
+        self.message = message
+
+
+def offers_of(inquiry: Inquiry) -> list[InquiryRecipient]:
+    """Recipients that sent an offer, cheapest first (for the side-by-side comparison)."""
+    rows = [r for r in answers_of(inquiry) if hasattr(r, "offer_answer")]
+    return sorted(rows, key=lambda r: (r.offer_answer.price_pln, r.pk))
+
+
+def _decision_lock(user, inquiry_id: int, recipient_id: int):
+    """(inquiry, recipient) of the user's own institution, both rows locked, or None (404)."""
+    member = institution_services.member_for(user)
+    if member is None or not user.is_confirmed:
+        return None
+    inquiry = (
+        Inquiry.objects.select_for_update()
+        .filter(pk=inquiry_id, institution_id=member.institution_id)
+        .exclude(status=InquiryStatus.DRAFT)
+        .first()
+    )
+    if inquiry is None:
+        return None
+    recipient = (
+        InquiryRecipient.objects.select_for_update(of=("self",))
+        .select_related("artist__user", "offer_answer")
+        .filter(pk=recipient_id, inquiry=inquiry)
+        .first()
+    )
+    if recipient is None:
+        return None
+    return inquiry, recipient
+
+
+def _check_decidable(inquiry: Inquiry, recipient: InquiryRecipient) -> None:
+    if inquiry.status == InquiryStatus.ACCEPTED:
+        raise DecisionRefused(_("To zapytanie ma już zaakceptowaną ofertę. Nic nie zmieniono."))
+    if recipient.status != RecipientStatus.OFFER_SENT or not hasattr(recipient, "offer_answer"):
+        raise DecisionRefused(_("Ta oferta nie czeka już na decyzję. Nic nie zmieniono."))
+
+
+def _date_text(inquiry: Inquiry, offer: RecipientOffer) -> str:
+    if offer.proposed_date:
+        return offer.proposed_date.strftime("%d.%m.%Y")
+    if inquiry.date_kind == DateKind.FLEXIBLE or inquiry.date_from is None:
+        return str(_("termin elastyczny"))
+    text = inquiry.date_from.strftime("%d.%m.%Y")
+    if inquiry.date_to:
+        text += f" – {inquiry.date_to.strftime('%d.%m.%Y')}"
+    return text
+
+
+def _institution_contact_email(inquiry: Inquiry) -> str:
+    """The institution contact shown to the accepted artist (D9): the author's e-mail, or the
+    first member's when the author account is gone. The institution has no e-mail of its own."""
+    users = _institution_users(inquiry)
+    return users[0].email if users else ""
+
+
+def institution_contact(inquiry: Inquiry) -> dict[str, str]:
+    """What the accepted artist may see of the institution. Call only for the accepted
+    recipient of an accepted inquiry (D9, D20)."""
+    institution = inquiry.institution
+    return {
+        "name": institution.name,
+        "locality": institution.locality,
+        "place": inquiry.place,
+        "email": _institution_contact_email(inquiry),
+    }
+
+
+def accept_offer(user, inquiry_id: int, recipient_id: int) -> InquiryRecipient | None:
+    """Accept one offer as a preliminary reservation (US-5.5, D20).
+
+    One transaction under a lock on the inquiry row, so two members cannot accept two offers:
+    the chosen recipient becomes `accepted`, every other `new` / `offer_sent` recipient
+    `rejected` (`declined` stays), the inquiry `accepted`. E-mails: `offer_accepted` to the
+    artist and to the author (each with the other side's contact), `other_artist_chosen` to each
+    artist moved to `rejected`. Returns None for a foreign or unknown row (404); raises
+    `DecisionRefused` otherwise (nothing changed, nothing queued)."""
+    with transaction.atomic():
+        locked = _decision_lock(user, inquiry_id, recipient_id)
+        if locked is None:
+            return None
+        inquiry, chosen = locked
+        _check_decidable(inquiry, chosen)
+        offer = chosen.offer_answer
+        if offer.valid_until < today():
+            raise DecisionRefused(_("Ta oferta wygasła. Nie można jej już zaakceptować."))
+        others = list(
+            inquiry.recipients.select_for_update(of=("self",))
+            .select_related("artist__user")
+            .filter(status__in=[RecipientStatus.NEW, RecipientStatus.OFFER_SENT])
+            .exclude(pk=chosen.pk)
+            .order_by("pk")
+        )
+        chosen.status = RecipientStatus.ACCEPTED
+        chosen.save(update_fields=["status"])
+        InquiryRecipient.objects.filter(pk__in=[r.pk for r in others]).update(
+            status=RecipientStatus.REJECTED
+        )
+        now = timezone.now()
+        inquiry.status = InquiryStatus.ACCEPTED
+        inquiry.updated_at = now
+        inquiry.save(update_fields=["status", "updated_at"])
+        inquiry = Inquiry.objects.select_related("institution").get(pk=inquiry.pk)
+        _notify_accepted(inquiry, chosen, offer)
+        for other in others:
+            notify(
+                Kind.OTHER_ARTIST_CHOSEN,
+                f"other_artist_chosen:{other.pk}",
+                other.artist.user,
+                {"cta_url": _received_url(inquiry)},
+            )
+        analytics.track(
+            "offer_accepted",
+            actor=user,
+            obj=inquiry,
+            inquiry_id=inquiry.pk,
+            response_hours=round(max((now - offer.created_at).total_seconds(), 0) / 3600, 1),
+        )
+    return chosen
+
+
+def _received_url(inquiry: Inquiry) -> str:
+    return f"{settings.SITE_URL}{reverse('inquiries:received', args=[inquiry.pk])}"
+
+
+def _notify_accepted(inquiry: Inquiry, chosen: InquiryRecipient, offer: RecipientOffer) -> None:
+    summary = {
+        "date": _date_text(inquiry, offer),
+        "place": inquiry.place,
+        "children_count": inquiry.children_count,
+        "price": f"{offer.price_pln:.2f}".replace(".", ","),
+        "billing_form": offer.get_billing_form_display(),
+        "includes": offer.includes,
+    }
+    contact = institution_contact(inquiry)
+    notify(
+        Kind.OFFER_ACCEPTED,
+        f"offer_accepted:{chosen.pk}:artist",
+        chosen.artist.user,
+        {
+            **summary,
+            "cta_url": _received_url(inquiry),
+            "side": "artist",
+            "contact_name": f"{contact['name']}, {contact['locality']}",
+            "contact_email": contact["email"],
+        },
+    )
+    url = f"{settings.SITE_URL}{reverse('inquiries:sent', args=[inquiry.pk])}"
+    for user in _institution_users(inquiry):
+        key = f"offer_accepted:{chosen.pk}:institution"
+        if inquiry.author_id is None:
+            key += f":{user.pk}"
+        notify(
+            Kind.OFFER_ACCEPTED,
+            key,
+            user,
+            {
+                **summary,
+                "cta_url": url,
+                "side": "institution",
+                "contact_name": chosen.artist.name,
+                "contact_email": chosen.artist.user.email,
+            },
+        )
+
+
+def reject_offer(user, inquiry_id: int, recipient_id: int) -> InquiryRecipient | None:
+    """Reject one offer (US-5.5): that recipient becomes `rejected`, nothing else changes and no
+    e-mail is sent (the catalog has no row for it). Same return and errors as `accept_offer`."""
+    with transaction.atomic():
+        locked = _decision_lock(user, inquiry_id, recipient_id)
+        if locked is None:
+            return None
+        inquiry, recipient = locked
+        _check_decidable(inquiry, recipient)
+        recipient.status = RecipientStatus.REJECTED
+        recipient.save(update_fields=["status"])
+        analytics.track("offer_rejected", actor=user, obj=inquiry, inquiry_id=inquiry.pk)
+    return recipient
+
+
+def accepted_contact(user, inquiry_id: int) -> dict[str, str] | None:
+    """The institution contact for the artist's own accepted row (D9), else None: another artist,
+    a rejected or not yet accepted row never gets it."""
+    row = _received_row(user, inquiry_id)
+    if row is None or row.status != RecipientStatus.ACCEPTED:
+        return None
+    return institution_contact(row.inquiry)
+
+
 # --- the session stash --------------------------------------------------------------------------
 
 
@@ -632,6 +843,7 @@ SEED_INQUIRIES = (
         "approx_hour": None,
         "budget_pln": 900,
         "notes": "Potrzebny dostęp do prądu i nagłośnienia w sali.",
+        "read": True,
     },
     {
         "member": 3,
@@ -645,8 +857,15 @@ SEED_INQUIRIES = (
         "approx_hour": time(10, 0),
         "budget_pln": 1500,
         "notes": "Zajęcia w auli; uczniowie siedzą w rzędach.",
+        # US-5.4 demo: one recipient answers with an offer, the next declines, the last stays new.
+        "answers": ("offer", "decline"),
     },
 )
+
+#: The seeded offer's short Polish sentences, without names of people.
+SEED_OFFER_PRICE = Decimal("1500.00")
+SEED_OFFER_INCLUDES = "Warsztat dla klasy oraz krótka rozmowa z uczniami."
+SEED_OFFER_CONDITIONS = "Dojazd po stronie artysty; sala z projektorem i tablicą."
 
 
 def _seed_member(number: int) -> InstitutionMember | None:
@@ -679,11 +898,54 @@ def _published_seed_artist(number: int) -> Artist | None:
     return artist
 
 
+def _seed_answers(inquiry: Inquiry, recipients: list[InquiryRecipient], answers) -> None:
+    """Write the demo answers (`offer`, `decline`) straight to the tables, one per recipient in
+    order (US-5.4). Deliberately not `send_offer` / `decline`: seeding queues no e-mail and
+    records no analytics event. `get_or_create` keeps a second run a no-op, and a recipient
+    without an entry stays `new` and unread."""
+    now = timezone.now()
+    proposed = inquiry.date_from or today() + timedelta(days=30)
+    valid_until = today() + timedelta(days=OFFER_VALID_DAYS)
+    for recipient, answer in zip(recipients, answers, strict=False):
+        if answer == "offer":
+            _, created = RecipientOffer.objects.get_or_create(
+                recipient=recipient,
+                defaults={
+                    "price_pln": SEED_OFFER_PRICE,
+                    "billing_form": BillingForm.VAT_INVOICE,
+                    "includes": SEED_OFFER_INCLUDES,
+                    "conditions": SEED_OFFER_CONDITIONS,
+                    "proposed_date": proposed,
+                    "valid_until": valid_until,
+                    "created_at": now,
+                },
+            )
+            status = RecipientStatus.OFFER_SENT
+        elif answer == "decline":
+            _, created = RecipientDecline.objects.get_or_create(
+                recipient=recipient,
+                defaults={
+                    "reason": DeclineReason.OUT_OF_AREA,
+                    "comment": "",
+                    "created_at": now,
+                },
+            )
+            status = RecipientStatus.DECLINED
+        else:
+            continue
+        if created or recipient.status == RecipientStatus.NEW:
+            recipient.status = status
+            recipient.save(update_fields=["status"])
+
+
 def seed_inquiries() -> int:
     """Three synthetic inquiries from seeded institution members to seeded published artists
     (idempotent; run after `seed_users`, `seed_artists` and `seed_members`). Returns how many
-    were created. It writes the rows directly: no send service and no notification is called, so
-    the seed queues no e-mail."""
+    were created. One recipient of the three-artist inquiry has a demo offer, the next a decline
+    and the last stays unread `new` (US-5.4); the single-artist one is marked read. It writes the
+    rows directly: no send service and no notification is called, so the seed queues no e-mail
+    and records no analytics event. An already seeded inquiry (an older database) gets the
+    answers and read marks added, so `make seed` still shows the demo."""
     created = 0
     now = timezone.now()
     start = today()
@@ -694,28 +956,37 @@ def seed_inquiries() -> int:
         artists = [_published_seed_artist(number) for number in spec["artists"]]
         if any(artist is None for artist in artists):
             continue
-        if Inquiry.objects.filter(author=member.user, notes=spec["notes"]).exists():
-            continue
-        date_from = start + timedelta(days=spec["days_ahead"])
-        date_to = date_from + timedelta(days=spec["range_days"]) if spec.get("range_days") else None
-        inquiry = Inquiry.objects.create(
-            institution=member.institution,
-            author=member.user,
-            status=spec["status"],
-            date_kind=spec["date_kind"],
-            date_from=date_from,
-            date_to=date_to,
-            approx_hour=spec.get("approx_hour"),
-            place=default_place(member.institution),
-            children_count=spec["children_count"],
-            age_group=spec["age_group"],
-            classes=spec["classes"],
-            budget_pln=spec.get("budget_pln"),
-            notes=spec["notes"],
-            sent_at=None if spec["status"] == InquiryStatus.DRAFT else now,
-        )
-        InquiryRecipient.objects.bulk_create(
-            [InquiryRecipient(inquiry=inquiry, artist=artist) for artist in artists]
-        )
-        created += 1
+        inquiry = Inquiry.objects.filter(author=member.user, notes=spec["notes"]).first()
+        if inquiry is None:
+            date_from = start + timedelta(days=spec["days_ahead"])
+            date_to = (
+                date_from + timedelta(days=spec["range_days"]) if spec.get("range_days") else None
+            )
+            inquiry = Inquiry.objects.create(
+                institution=member.institution,
+                author=member.user,
+                status=spec["status"],
+                date_kind=spec["date_kind"],
+                date_from=date_from,
+                date_to=date_to,
+                approx_hour=spec.get("approx_hour"),
+                place=default_place(member.institution),
+                children_count=spec["children_count"],
+                age_group=spec["age_group"],
+                classes=spec["classes"],
+                budget_pln=spec.get("budget_pln"),
+                notes=spec["notes"],
+                sent_at=None if spec["status"] == InquiryStatus.DRAFT else now,
+            )
+            recipients = InquiryRecipient.objects.bulk_create(
+                [InquiryRecipient(inquiry=inquiry, artist=artist) for artist in artists]
+            )
+            created += 1
+        else:
+            recipients = list(inquiry.recipients.order_by("pk"))
+        if spec.get("read"):
+            InquiryRecipient.objects.filter(
+                pk__in=[recipient.pk for recipient in recipients], read_at__isnull=True
+            ).update(read_at=now)
+        _seed_answers(inquiry, recipients, spec.get("answers", ()))
     return created

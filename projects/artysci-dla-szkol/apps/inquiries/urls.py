@@ -14,4 +14,14 @@ urlpatterns = [
     path("zapytania/<int:inquiry_id>/otrzymane/", views.received, name="received"),
     path("zapytania/<int:inquiry_id>/oferta/", views.offer, name="offer"),
     path("zapytania/<int:inquiry_id>/odmowa/", views.decline, name="decline"),
+    path(
+        "zapytania/<int:inquiry_id>/adresaci/<int:recipient_id>/akceptuj/",
+        views.accept,
+        name="accept",
+    ),
+    path(
+        "zapytania/<int:inquiry_id>/adresaci/<int:recipient_id>/odrzuc/",
+        views.reject,
+        name="reject",
+    ),
 ]

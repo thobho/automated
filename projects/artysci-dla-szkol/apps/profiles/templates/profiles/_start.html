@@ -12,6 +12,7 @@
     <h1>{{ content.hero.name }}</h1>
     {% if content.hero.tagline %}<p class="start__tagline">{{ content.hero.tagline }}</p>{% endif %}
     {% if content.hero.city %}<p class="start__city">{{ content.hero.city }}</p>{% endif %}
-    <a class="button" href="#inquiry">{% translate "Sprawdź termin" %}</a>
+    {# Published page: straight to the form; previews: to the section that says why it is off. #}
+    <a class="button" href="{% if content.inquiry_slug %}{% url 'inquiries:new' content.inquiry_slug %}{% else %}#inquiry{% endif %}">{% translate "Sprawdź termin" %}</a>
   </div>
 </header>

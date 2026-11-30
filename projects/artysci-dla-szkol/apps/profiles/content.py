@@ -52,6 +52,7 @@ class OfferItem:
     description: str = ""
     price_note: str = ""  # e.g. "800 zł"; empty = no price given
     tags: tuple[str, ...] = ()
+    offer_id: int | None = None  # set on the public page only: the target of "Zapytaj o tę ofertę"
 
 
 @dataclass
@@ -109,6 +110,7 @@ class PageContent:
     theme: str = DEFAULT_THEME.value  # slug; an unknown value falls back to the default
     artist_type: str = ""  # `ArtistType` and `Voivodeship` codes: search data only (US-3.4)
     regions: tuple[str, ...] = ()
+    inquiry_slug: str = ""  # only the published page links to the inquiry form (US-3.5)
 
     def __post_init__(self):
         self.theme = theme_or_default(self.theme)
@@ -132,7 +134,11 @@ class PageContent:
                 shared &= set(offer.tags)
         shown = [
             OfferItem(
-                o.title, o.description, o.price_note, tuple(t for t in o.tags if t not in shared)
+                o.title,
+                o.description,
+                o.price_note,
+                tuple(t for t in o.tags if t not in shared),
+                o.offer_id,
             )
             for o in offers
         ]

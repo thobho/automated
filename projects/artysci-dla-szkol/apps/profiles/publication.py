@@ -32,7 +32,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.analytics import services as analytics
-from apps.artists.models import Artist, PublicationStatus
+from apps.artists.models import Artist, Offer, PublicationStatus
 from apps.catalog import listing
 from apps.notifications.models import Kind
 from apps.notifications.services import notify
@@ -354,6 +354,14 @@ def public_page(slug: str):
     visible = _visible_materials(artist, snapshot)
     page = page_from_data(artist.slug, snapshot.data, snapshot.theme, visible)
     pages.overlay_texts(page, snapshot.content)
+    page.inquiry_slug = artist.slug
+    ids = {}
+    for offer in Offer.objects.filter(
+        artist=artist, title__in=[o.title for o in page.offers]
+    ).order_by("pk"):
+        ids.setdefault(offer.title, offer.pk)
+    for item in page.offers:
+        item.offer_id = ids.get(item.title)
     return page
 
 
