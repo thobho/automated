@@ -120,3 +120,61 @@ class InquiryRecipient(models.Model):
 
     def __str__(self) -> str:
         return f"InquiryRecipient {self.pk}"
+
+
+class BillingForm(models.TextChoices):
+    """How the artist bills the institution (D21). The price is always the gross amount."""
+
+    VAT_INVOICE = "vat_invoice", _("faktura VAT")
+    INVOICE_NO_VAT = "invoice_no_vat", _("faktura bez VAT")
+    BILL = "bill", _("rachunek")
+
+
+class DeclineReason(models.TextChoices):
+    BUSY = "busy", _("termin zajęty")
+    OUT_OF_AREA = "out_of_area", _("poza obszarem")
+    OTHER = "other", _("inny")
+
+
+class RecipientOffer(models.Model):
+    """The offer one artist sent for an inquiry (US-5.4): one row per recipient, never changed
+    by this story. Written only by `services.send_offer()`."""
+
+    recipient = models.OneToOneField(
+        InquiryRecipient, on_delete=models.CASCADE, related_name="offer_answer"
+    )
+    price_pln = models.DecimalField(_("cena brutto (zł)"), max_digits=10, decimal_places=2)
+    billing_form = models.CharField(_("forma rozliczenia"), max_length=16, choices=BillingForm)
+    includes = models.TextField(_("co obejmuje cena"), max_length=2000)
+    conditions = models.TextField(_("warunki"), max_length=2000, blank=True)
+    proposed_date = models.DateField(_("proponowany termin"), null=True, blank=True)
+    valid_until = models.DateField(_("oferta ważna do"))
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        verbose_name = _("oferta artysty")
+        verbose_name_plural = _("oferty artystów")
+        constraints = [
+            models.CheckConstraint(condition=models.Q(price_pln__gt=0), name="offer_price_gt_0")
+        ]
+
+    def __str__(self) -> str:
+        return f"RecipientOffer {self.pk}"
+
+
+class RecipientDecline(models.Model):
+    """The reason an artist declined an inquiry (US-5.4). Written by `services.decline()`."""
+
+    recipient = models.OneToOneField(
+        InquiryRecipient, on_delete=models.CASCADE, related_name="decline_answer"
+    )
+    reason = models.CharField(_("powód"), max_length=16, choices=DeclineReason)
+    comment = models.TextField(_("komentarz"), max_length=1000, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        verbose_name = _("odmowa artysty")
+        verbose_name_plural = _("odmowy artystów")
+
+    def __str__(self) -> str:
+        return f"RecipientDecline {self.pk}"

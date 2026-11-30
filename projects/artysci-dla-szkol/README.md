@@ -1309,3 +1309,17 @@ belongs to the artist and is published).
   acceptance (D9, D138).
 - Code: `services.inbox_for`, `open_received`, `unread_count`; `apps/inquiries/context.py`.
   Tests: `apps/inquiries/tests/test_inbox.py`, browser test `tests/e2e/test_artist_inbox.py`.
+
+### Artist answers an inquiry (US-5.4)
+
+- On `/zapytania/<id>/otrzymane/` a recipient with status `new` has two forms without JavaScript:
+  an offer (gross price in PLN, billing form faktura VAT / faktura bez VAT / rachunek, what the price
+  includes, conditions, proposed date, valid until, default today + 14 days) and a decline (reason +
+  optional comment). The billing form is prefilled from the artist's statement (faktura -> faktura VAT).
+  An answer is final: a repeat changes nothing and sends no second e-mail (D21, D139).
+- Models `RecipientOffer` / `RecipientDecline` (one-to-one with `InquiryRecipient`, price > 0 constraint).
+  Services `send_offer` / `decline`; e-mail `offer_received` (price and billing form or reason, no notes)
+  to the inquiry author (all members if the author account is gone); events `offer_sent`
+  (response hours) and `inquiry_declined` (reason), no price or personal data.
+- The institution sees every answer on `/zapytania/<id>/wyslane/`.
+- Tests: `apps/inquiries/tests/test_answers.py`, browser test `tests/e2e/test_inquiry_answer.py`.

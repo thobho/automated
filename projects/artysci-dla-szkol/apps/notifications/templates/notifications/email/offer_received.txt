@@ -1,1 +1,6 @@
-{% extends "notifications/email/base.txt" %}{% load i18n %}{% block body %}{% translate "Artysta odpowiedział na Twoje zapytanie: złożył ofertę albo odmówił. Szczegóły zobaczysz po zalogowaniu do serwisu." %}{% endblock %}{% block reason %}{% translate "Dostajesz tę wiadomość, bo odpowiedziano na Twoje zapytanie. Jest niezbędna do działania zapytań." %}{% endblock %}
+{% extends "notifications/email/base.txt" %}{% load i18n %}{% block body %}{% if outcome == "offer" %}{% blocktranslate with name=artist_name %}Artysta „{{ name }}” złożył ofertę na Twoje zapytanie.{% endblocktranslate %}
+
+{% translate "Cena brutto" %}: {{ price }} zł
+{% translate "Forma rozliczenia" %}: {{ billing_form }}{% elif outcome == "decline" %}{% blocktranslate with name=artist_name %}Artysta „{{ name }}” odmówił realizacji Twojego zapytania.{% endblocktranslate %}
+
+{% translate "Powód" %}: {{ reason }}{% else %}{% translate "Artysta odpowiedział na Twoje zapytanie: złożył ofertę albo odmówił. Szczegóły zobaczysz po zalogowaniu do serwisu." %}{% endif %}{% endblock %}{% block reason %}{% translate "Dostajesz tę wiadomość, bo odpowiedziano na Twoje zapytanie. Jest niezbędna do działania zapytań." %}{% endblock %}

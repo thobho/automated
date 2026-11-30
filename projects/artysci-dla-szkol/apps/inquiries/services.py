@@ -8,6 +8,7 @@ visitor stays in their own session until they are logged in as a confirmed insti
 from __future__ import annotations
 
 from datetime import date, time, timedelta
+from decimal import Decimal
 from time import time as epoch_now
 from typing import Any
 
@@ -30,13 +31,18 @@ from apps.notifications.models import Kind
 from apps.notifications.services import notify
 from apps.profiles import publication
 from apps.profiles.models import PublishedPage
+from apps.trust import services as trust
 
 from .models import (
     MAX_CHILDREN,
+    BillingForm,
     DateKind,
+    DeclineReason,
     Inquiry,
     InquiryRecipient,
     InquiryStatus,
+    RecipientDecline,
+    RecipientOffer,
     RecipientStatus,
 )
 
@@ -361,6 +367,200 @@ def draft_for(user, inquiry_id: int) -> Inquiry | None:
 
 def recipients_of(inquiry: Inquiry) -> list[Artist]:
     return _artists(inquiry)
+
+
+# --- the artist's answer (US-5.4) -----------------------------------------------------------------
+
+OFFER_VALID_DAYS = 14
+MAX_PRICE = Decimal("10000000")
+
+#: the artist's statement ("faktura" / "rachunek", US-8.2) -> the closest billing form of an offer
+_STATEMENT_TO_BILLING = {"faktura": BillingForm.VAT_INVOICE, "rachunek": BillingForm.BILL}
+
+
+class AnswerRefused(Exception):
+    """The artist cannot answer (already answered). `message` is Polish and safe to show."""
+
+    def __init__(self, message):
+        super().__init__(str(message))
+        self.message = message
+
+
+class AnswerInvalid(Exception):
+    """The values break a rule; `errors` is {field: Polish message}. Nothing was saved."""
+
+    def __init__(self, errors: dict):
+        super().__init__(", ".join(errors))
+        self.errors = errors
+
+
+def default_valid_until() -> date:
+    return today() + timedelta(days=OFFER_VALID_DAYS)
+
+
+def default_billing_form(artist: Artist) -> str:
+    """The billing form the artist declared in their statement (US-8.2), mapped to an offer's
+    billing form; empty when they declared none. The artist can change it."""
+    for statement in trust.current_statements(artist):
+        if statement.kind == trust.Kind.BILLING_FORM:
+            return _STATEMENT_TO_BILLING.get(statement.billing_form, "")
+    return ""
+
+
+def offer_errors(values: dict[str, Any], *, now: date | None = None) -> dict:
+    """Business rules of an offer on parsed values. Returns {field: Polish message}."""
+    now = now or today()
+    errors: dict[str, Any] = {}
+    price = values.get("price_pln")
+    if price is None or price <= 0:
+        errors["price_pln"] = _("Cena brutto musi być większa od zera.")
+    elif price > MAX_PRICE or price != price.quantize(Decimal("0.01")):
+        errors["price_pln"] = _("Podaj cenę w złotych z najwyżej dwoma miejscami po przecinku.")
+    if values.get("billing_form") not in BillingForm.values:
+        errors["billing_form"] = _("Wybierz formę rozliczenia.")
+    if not (values.get("includes") or "").strip():
+        errors["includes"] = _("Napisz, co obejmuje cena.")
+    proposed = values.get("proposed_date")
+    if proposed is not None and proposed < now:
+        errors["proposed_date"] = _("Proponowany termin nie może być z przeszłości.")
+    valid_until = values.get("valid_until")
+    if valid_until is None:
+        errors["valid_until"] = _("Podaj, do kiedy oferta jest ważna.")
+    elif valid_until < now:
+        errors["valid_until"] = _("Data ważności nie może być z przeszłości.")
+    return errors
+
+
+def decline_errors(values: dict[str, Any]) -> dict:
+    errors: dict[str, Any] = {}
+    if values.get("reason") not in DeclineReason.values:
+        errors["reason"] = _("Wybierz powód odmowy.")
+    return errors
+
+
+def _answerable(user, inquiry_id: int) -> InquiryRecipient | None:
+    """The user's own recipient row of a sent inquiry, locked for the answer (None = 404)."""
+    return (
+        InquiryRecipient.objects.select_for_update(of=("self",))
+        .select_related("inquiry__institution", "artist")
+        .filter(inquiry_id=inquiry_id, artist__user=user)
+        .exclude(inquiry__status=InquiryStatus.DRAFT)
+        .first()
+    )
+
+
+def _already_answered() -> AnswerRefused:
+    return AnswerRefused(_("Na to zapytanie już odpowiedziałeś. Odpowiedzi nie można zmienić."))
+
+
+def _institution_users(inquiry: Inquiry) -> list:
+    """Who hears about an answer: the author; when that account is gone, every member."""
+    if inquiry.author_id is not None:
+        return [inquiry.author]
+    members = InstitutionMember.objects.filter(institution_id=inquiry.institution_id)
+    return [m.user for m in members.select_related("user").order_by("pk")]
+
+
+def _response_hours(inquiry: Inquiry, now) -> float:
+    start = inquiry.sent_at or inquiry.created_at
+    return round(max((now - start).total_seconds(), 0) / 3600, 1)
+
+
+def _notify_answer(recipient: InquiryRecipient, context: dict) -> None:
+    url = f"{settings.SITE_URL}{reverse('inquiries:sent', args=[recipient.inquiry_id])}"
+    for user in _institution_users(recipient.inquiry):
+        key = f"offer_received:{recipient.pk}"
+        if recipient.inquiry.author_id is None:
+            key += f":{user.pk}"
+        notify(
+            Kind.OFFER_RECEIVED,
+            key,
+            user,
+            {"cta_url": url, "artist_name": recipient.artist.name, **context},
+        )
+
+
+def send_offer(user, inquiry_id: int, values: dict[str, Any]) -> InquiryRecipient | None:
+    """The artist sends an offer for a recipient row that is still `new` (US-5.4, D21).
+
+    One transaction under a row lock: status -> `offer_sent`, the offer is stored, one e-mail
+    (catalog row 7) and one `offer_sent` event. Returns None when the row is not the user's
+    (404). Raises `AnswerRefused` when it is already answered (nothing changes, so a repeated
+    POST sends no second e-mail) and `AnswerInvalid` for a broken rule (nothing saved)."""
+    with transaction.atomic():
+        recipient = _answerable(user, inquiry_id)
+        if recipient is None:
+            return None
+        if recipient.status != RecipientStatus.NEW:
+            raise _already_answered()
+        errors = offer_errors(values)
+        if errors:
+            raise AnswerInvalid(errors)
+        now = timezone.now()
+        offer = RecipientOffer.objects.create(
+            recipient=recipient,
+            price_pln=values["price_pln"],
+            billing_form=values["billing_form"],
+            includes=values["includes"].strip(),
+            conditions=(values.get("conditions") or "").strip(),
+            proposed_date=values.get("proposed_date"),
+            valid_until=values["valid_until"],
+            created_at=now,
+        )
+        recipient.status = RecipientStatus.OFFER_SENT
+        recipient.save(update_fields=["status"])
+        _notify_answer(
+            recipient,
+            {
+                "outcome": "offer",
+                "price": f"{offer.price_pln:.2f}".replace(".", ","),
+                "billing_form": offer.get_billing_form_display(),
+            },
+        )
+        analytics.track(
+            "offer_sent",
+            actor=user,
+            obj=recipient.inquiry,
+            inquiry_id=recipient.inquiry_id,
+            response_hours=_response_hours(recipient.inquiry, now),
+        )
+    return recipient
+
+
+def decline(user, inquiry_id: int, values: dict[str, Any]) -> InquiryRecipient | None:
+    """The artist declines with a reason (US-5.4): same guarantees as `send_offer`."""
+    with transaction.atomic():
+        recipient = _answerable(user, inquiry_id)
+        if recipient is None:
+            return None
+        if recipient.status != RecipientStatus.NEW:
+            raise _already_answered()
+        errors = decline_errors(values)
+        if errors:
+            raise AnswerInvalid(errors)
+        answer = RecipientDecline.objects.create(
+            recipient=recipient,
+            reason=values["reason"],
+            comment=(values.get("comment") or "").strip(),
+        )
+        recipient.status = RecipientStatus.DECLINED
+        recipient.save(update_fields=["status"])
+        _notify_answer(recipient, {"outcome": "decline", "reason": answer.get_reason_display()})
+        analytics.track(
+            "inquiry_declined",
+            actor=user,
+            obj=recipient.inquiry,
+            inquiry_id=recipient.inquiry_id,
+            reason=answer.reason,
+        )
+    return recipient
+
+
+def answers_of(inquiry: Inquiry) -> list[InquiryRecipient]:
+    """Each recipient with its artist and answer (`offer_answer` / `decline_answer`, or None):
+    for the institution's page. Call only for an inquiry `sent_for()` returned."""
+    rows = inquiry.recipients.select_related("artist", "offer_answer", "decline_answer")
+    return list(rows.order_by("pk"))
 
 
 # --- the session stash --------------------------------------------------------------------------

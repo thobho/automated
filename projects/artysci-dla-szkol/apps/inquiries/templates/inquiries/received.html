@@ -11,5 +11,34 @@
   <p id="recipient-status">{% translate "Status" %}: {{ recipient.get_status_display }}</p>
   <p id="recipient-count">{% blocktranslate count n=artist_count %}To zapytanie dostałeś tylko Ty.{% plural %}To samo zapytanie dostało {{ n }} artystów (w tym Ty).{% endblocktranslate %}</p>
   {% include "inquiries/_details.html" %}
-  <p>{% translate "Odpowiadanie na zapytania pojawi się wkrótce." %}</p>
+
+  {% if can_answer %}
+    <h2>{% translate "Twoja odpowiedź" %}</h2>
+    <p>{% translate "Odpowiedź możesz wysłać tylko raz i nie można jej później zmienić. Podaj cenę brutto, czyli kwotę, którą zapłaci placówka." %}</p>
+
+    <section aria-labelledby="offer-heading">
+      <h3 id="offer-heading">{% translate "Wyślij ofertę" %}</h3>
+      {% if offer_form.errors %}<p id="offer-form-error" role="alert">{% translate "Popraw zaznaczone pola i spróbuj ponownie." %}</p>{% endif %}
+      <form method="post" action="{% url 'inquiries:offer' inquiry.pk %}" id="offer-form" novalidate>
+        {% csrf_token %}
+        {% for field in offer_form %}{% include "inquiries/_field.html" %}{% endfor %}
+        <button type="submit">{% translate "Wyślij ofertę" %}</button>
+      </form>
+    </section>
+
+    <section aria-labelledby="decline-heading">
+      <h3 id="decline-heading">{% translate "Odmów" %}</h3>
+      {% if decline_form.errors %}<p id="decline-form-error" role="alert">{% translate "Popraw zaznaczone pola i spróbuj ponownie." %}</p>{% endif %}
+      <form method="post" action="{% url 'inquiries:decline' inquiry.pk %}" id="decline-form" novalidate>
+        {% csrf_token %}
+        {% for field in decline_form %}{% include "inquiries/_field.html" %}{% endfor %}
+        <button type="submit">{% translate "Odmów realizacji" %}</button>
+      </form>
+    </section>
+  {% elif offer_answer or decline_answer %}
+    <h2>{% translate "Twoja odpowiedź" %}</h2>
+    <div id="my-answer">
+      {% include "inquiries/_answer.html" with offer=offer_answer decline=decline_answer %}
+    </div>
+  {% endif %}
 {% endblock %}
