@@ -3,10 +3,12 @@ request, call `services`, render."""
 
 from urllib.parse import urlencode
 
+from django.contrib import messages
 from django.contrib.auth.views import redirect_to_login
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils.translation import gettext_lazy as _
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
@@ -14,7 +16,7 @@ from apps.accounts.permissions import role_required
 from apps.institutions import services as institution_services
 
 from . import services
-from .forms import InquiryForm
+from .forms import DeclineForm, InquiryForm, OfferForm
 from .models import RecipientStatus
 
 
@@ -139,7 +141,11 @@ def sent(request, inquiry_id):
     return render(
         request,
         "inquiries/sent.html",
-        {"inquiry": inquiry, "contacts": services.contacts_of(inquiry)},
+        {
+            "inquiry": inquiry,
+            "contacts": services.contacts_of(inquiry),
+            "answers": services.answers_of(inquiry),
+        },
     )
 
 
@@ -152,6 +158,12 @@ def received(request, inquiry_id):
     row = services.open_received(request.user, inquiry_id)
     if row is None:
         raise Http404
+    return _received_page(request, row)
+
+
+def _received_page(request, row, *, offer_form=None, decline_form=None, status=200):
+    """The inbox detail. A recipient still `new` gets the two answer forms (no JavaScript);
+    an answered one shows its answer read-only."""
     inquiry = row.inquiry
     context = {
         "inquiry": inquiry,
@@ -159,8 +171,70 @@ def received(request, inquiry_id):
         "recipient": row,
         "institution": inquiry.institution,
         "artist_count": services.recipient_count(inquiry),
+        "can_answer": row.status == RecipientStatus.NEW,
+        "offer_answer": getattr(row, "offer_answer", None),
+        "decline_answer": getattr(row, "decline_answer", None),
     }
-    return render(request, "inquiries/received.html", context)
+    if context["can_answer"]:
+        context["offer_form"] = offer_form or OfferForm(
+            initial={
+                "billing_form": services.default_billing_form(row.artist),
+                "valid_until": services.default_valid_until(),
+            }
+        )
+        context["decline_form"] = decline_form or DeclineForm()
+    return render(request, "inquiries/received.html", context, status=status)
+
+
+def _answer(request, inquiry_id, form_class, service, success):
+    """Shared by the two answer POSTs. 404 for anyone but the recipient artist; an inquiry that is
+    already answered (repeat, double click) changes nothing and says so."""
+    row = services.open_received(request.user, inquiry_id)
+    if row is None:
+        raise Http404
+    already = _("Na to zapytanie już odpowiedziałeś. Odpowiedzi nie można zmienić.")
+    if row.status != RecipientStatus.NEW:
+        messages.info(request, already)
+        return redirect("inquiries:received", inquiry_id=inquiry_id)
+    form = form_class(request.POST)
+    invalid = {"offer_form": None, "decline_form": None}
+    key = "offer_form" if form_class is OfferForm else "decline_form"
+    if form.is_valid():
+        try:
+            answered = service(request.user, inquiry_id, form.cleaned_data)
+        except services.AnswerRefused as refused:
+            messages.info(request, refused.message)
+            return redirect("inquiries:received", inquiry_id=inquiry_id)
+        except services.AnswerInvalid as exc:
+            for field, message in exc.errors.items():
+                form.add_error(field if field in form.fields else None, message)
+        else:
+            if answered is None:
+                raise Http404
+            messages.success(request, success)
+            return redirect("inquiries:received", inquiry_id=inquiry_id)
+    invalid[key] = form
+    return _received_page(request, row, status=400, **invalid)
+
+
+@never_cache
+@role_required("artist")
+@require_POST
+def offer(request, inquiry_id):
+    """The artist sends an offer (US-5.4)."""
+    return _answer(
+        request, inquiry_id, OfferForm, services.send_offer, _("Oferta została wysłana placówce.")
+    )
+
+
+@never_cache
+@role_required("artist")
+@require_POST
+def decline(request, inquiry_id):
+    """The artist declines with a reason (US-5.4)."""
+    return _answer(
+        request, inquiry_id, DeclineForm, services.decline, _("Odmowa została wysłana placówce.")
+    )
 
 
 @never_cache

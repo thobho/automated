@@ -16,6 +16,16 @@
       </li>
     {% endfor %}
   </ul>
+  <h2>{% translate "Odpowiedzi artystów" %}</h2>
+  <ul id="answers">
+    {% for r in answers %}
+      <li class="answer-row">
+        <h3>{{ r.artist.name }}</h3>
+        <p class="answer-status">{% translate "Status" %}: {{ r.get_status_display }}</p>
+        {% include "inquiries/_answer.html" with offer=r.offer_answer decline=r.decline_answer %}
+      </li>
+    {% endfor %}
+  </ul>
   <h2>{% translate "Treść zapytania" %}</h2>
   {% include "inquiries/_details.html" %}
 {% endblock %}

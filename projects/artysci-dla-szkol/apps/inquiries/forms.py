@@ -6,7 +6,7 @@ from django.utils.translation import gettext_lazy as _
 from apps.artists.models import Audience
 
 from . import services
-from .models import MAX_CHILDREN, DateKind
+from .models import MAX_CHILDREN, BillingForm, DateKind, DeclineReason
 
 
 class InquiryForm(forms.Form):
@@ -111,4 +111,111 @@ class InquiryForm(forms.Form):
         for field, message in services.rule_errors(data, self.artist).items():
             if field not in self.errors:
                 self.add_error(field, message)
+        return data
+
+
+class _PriceField(forms.DecimalField):
+    """A gross price typed the Polish way ("1 200,50"): spaces and a decimal comma are fine."""
+
+    def to_python(self, value):
+        if isinstance(value, str):
+            value = value.replace(" ", "").replace(" ", "").replace(",", ".")
+        return super().to_python(value)
+
+
+class _AnswerForm(forms.Form):
+    """Shared by the two answer forms: Polish messages and `aria-describedby` for errors."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.error_messages["required"] = _("To pole jest wymagane.")
+            field.error_messages["invalid"] = _("Wpisz poprawną wartość.")
+            field.error_messages["invalid_choice"] = _("Wybierz jedną z opcji.")
+
+    def full_clean(self):
+        super().full_clean()
+        for name in self.errors:
+            if name in self.fields:
+                attrs = self.fields[name].widget.attrs
+                attrs["aria-describedby"] = f"{self.prefix}-{name}-error"
+                attrs["aria-invalid"] = "true"
+
+    def apply_rules(self, errors):
+        for field, message in errors.items():
+            if field in self.fields and field not in self.errors:
+                self.add_error(field, message)
+
+
+class OfferForm(_AnswerForm):
+    """The artist's offer (US-5.4, D21): the price is the gross amount the institution pays."""
+
+    price_pln = _PriceField(
+        label=_("Cena brutto (zł)"),
+        required=False,
+        widget=forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off"}),
+    )
+    billing_form = forms.ChoiceField(
+        label=_("Forma rozliczenia"),
+        choices=BillingForm.choices,
+        required=False,
+        widget=forms.RadioSelect,
+    )
+    includes = forms.CharField(
+        label=_("Co obejmuje cena"),
+        max_length=2000,
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )
+    conditions = forms.CharField(
+        label=_("Warunki (dojazd, wymagania techniczne)"),
+        max_length=2000,
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )
+    proposed_date = forms.DateField(
+        label=_("Proponowany termin (opcjonalnie)"),
+        required=False,
+        widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+    )
+    valid_until = forms.DateField(
+        label=_("Oferta ważna do"),
+        required=False,
+        widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("prefix", "offer")
+        super().__init__(*args, **kwargs)
+        for name in ("proposed_date", "valid_until"):
+            self.fields[name].error_messages["invalid"] = _("Wpisz datę w formacie RRRR-MM-DD.")
+        self.fields["price_pln"].error_messages["invalid"] = _("Wpisz cenę, np. 1200,00.")
+
+    def clean(self):
+        data = super().clean()
+        self.apply_rules(services.offer_errors({k: data.get(k) for k in self.fields}))
+        return data
+
+
+class DeclineForm(_AnswerForm):
+    reason = forms.ChoiceField(
+        label=_("Powód odmowy"),
+        choices=DeclineReason.choices,
+        required=False,
+        widget=forms.RadioSelect,
+    )
+    comment = forms.CharField(
+        label=_("Komentarz (opcjonalnie)"),
+        max_length=1000,
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("prefix", "decline")
+        super().__init__(*args, **kwargs)
+
+    def clean(self):
+        data = super().clean()
+        self.apply_rules(services.decline_errors({k: data.get(k) for k in self.fields}))
         return data
