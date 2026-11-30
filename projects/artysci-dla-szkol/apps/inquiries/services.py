@@ -12,7 +12,10 @@ from time import time as epoch_now
 from typing import Any
 
 from django.conf import settings
+from django.core.paginator import Page, Paginator
 from django.db import transaction
+from django.db.models import Count, OuterRef, Subquery
+from django.db.models.functions import Coalesce
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -28,7 +31,14 @@ from apps.notifications.services import notify
 from apps.profiles import publication
 from apps.profiles.models import PublishedPage
 
-from .models import MAX_CHILDREN, DateKind, Inquiry, InquiryRecipient, InquiryStatus
+from .models import (
+    MAX_CHILDREN,
+    DateKind,
+    Inquiry,
+    InquiryRecipient,
+    InquiryStatus,
+    RecipientStatus,
+)
 
 MAX_ARTISTS = 3  # D19
 
@@ -258,15 +268,74 @@ def contacts_of(inquiry: Inquiry) -> list[tuple[Artist, str]]:
     return [(a, a.user.email) for a in _artists(inquiry, with_user=True)]
 
 
-def received_for(user, inquiry_id: int) -> tuple[Inquiry, Artist] | None:
-    """A sent inquiry and the artist of `user` among its recipients, else None (404)."""
-    row = (
+INBOX_PAGE_SIZE = 20
+
+
+def _received_row(user, inquiry_id: int) -> InquiryRecipient | None:
+    return (
         InquiryRecipient.objects.select_related("inquiry__institution", "inquiry__offer", "artist")
         .filter(inquiry_id=inquiry_id, artist__user=user)
         .exclude(inquiry__status=InquiryStatus.DRAFT)
         .first()
     )
+
+
+def received_for(user, inquiry_id: int) -> tuple[Inquiry, Artist] | None:
+    """A sent inquiry and the artist of `user` among its recipients, else None (404). Does not
+    mark it as read (see `open_received`)."""
+    row = _received_row(user, inquiry_id)
     return (row.inquiry, row.artist) if row else None
+
+
+def open_received(user, inquiry_id: int) -> InquiryRecipient | None:
+    """The recipient row of `user` for a sent inquiry (with inquiry, institution and artist), or
+    None (404). The first call sets `read_at`; later calls leave it alone, so a repeated GET is
+    harmless. The conditional UPDATE keeps the first time even for two parallel requests."""
+    row = _received_row(user, inquiry_id)
+    if row is None:
+        return None
+    if row.read_at is None:
+        now = timezone.now()
+        InquiryRecipient.objects.filter(pk=row.pk, read_at__isnull=True).update(read_at=now)
+        row.read_at = now
+    return row
+
+
+def inbox_for(user, *, status: str | None = None, page: int | str | None = 1) -> Page:
+    """The artist's inbox: sent inquiries (never drafts) they are a recipient of, newest sent
+    first, 20 per page. Each item is an `InquiryRecipient` with `inquiry` and
+    `inquiry.institution` loaded, and `artist_count` annotated: a fixed number of queries
+    (the page count, the page rows) whatever the page holds. `status` filters by the artist's own
+    status; an unknown value filters nothing."""
+    rows = (
+        InquiryRecipient.objects.filter(artist__user=user)
+        .exclude(inquiry__status=InquiryStatus.DRAFT)
+        .select_related("inquiry__institution")
+        .annotate(artist_count=Count("inquiry__recipients"))
+        .order_by("-inquiry__sent_at", "-inquiry_id")
+    )
+    if status in RecipientStatus.values:
+        rows = rows.filter(status=status)
+    return Paginator(rows, INBOX_PAGE_SIZE).get_page(page)
+
+
+def unread_count(user) -> int | None:
+    """How many sent inquiries the artist has not opened, or None when `user` has no artist
+    record (the navigation shows the inbox link only for a number). One query."""
+    unread = (
+        InquiryRecipient.objects.filter(artist=OuterRef("pk"), read_at__isnull=True)
+        .exclude(inquiry__status=InquiryStatus.DRAFT)
+        .order_by()
+        .values("artist")
+        .annotate(n=Count("pk"))
+        .values("n")
+    )
+    return (
+        Artist.objects.filter(user=user)
+        .annotate(unread=Coalesce(Subquery(unread), 0))
+        .values_list("unread", flat=True)
+        .first()
+    )
 
 
 def recipient_count(inquiry: Inquiry) -> int:

@@ -120,6 +120,7 @@ MATRIX = {
     "inquiries:send": ("login", "403", "405", "403"),  # POST only
     "inquiries:sent": ("login", "403", "404", "403"),  # contacts: own institution only, else 404
     "inquiries:received": ("login", "404", "403", "403"),  # recipient artist only, else 404
+    "inquiries:inbox": ("login", "200", "403", "403"),  # US-5.3: artists only
 }
 
 
