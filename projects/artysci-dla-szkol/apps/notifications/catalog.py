@@ -96,11 +96,11 @@ _ENTRIES = (
     ),
     Entry(
         Kind.OFFER_ACCEPTED, 8, Recipient.BOTH, OptOut.NEVER, _t("offer_accepted"),
-        _("Oferta zaakceptowana"), _("Zobacz kontakty"),
+        _("Oferta zaakceptowana"), _("Zobacz kontakty"), triggered=True,
     ),
     Entry(
         Kind.OTHER_ARTIST_CHOSEN, 9, Recipient.ARTIST, OptOut.NEVER, _t("other_artist_chosen"),
-        _("Placówka wybrała innego artystę"), _("Zobacz zapytanie"),
+        _("Placówka wybrała innego artystę"), _("Zobacz zapytanie"), triggered=True,
     ),
     Entry(
         Kind.INQUIRY_EXPIRED, 10, Recipient.BOTH, OptOut.NEVER, _t("inquiry_expired"),

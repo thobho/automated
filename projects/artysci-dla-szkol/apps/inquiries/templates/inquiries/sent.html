@@ -1,11 +1,30 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n static %}
 
 {% block title %}{% translate "Zapytanie wysłane" %} – {% translate "Artyści dla szkół" %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'inquiries/compare.css' %}">{% endblock %}
 
 {% block content %}
   <h1>{% translate "Zapytanie wysłane" %}</h1>
-  <p role="status">{% blocktranslate count n=contacts|length %}Wysłaliśmy zapytanie do artysty. Dostanie e-mail z linkiem do zapytania.{% plural %}Wysłaliśmy to samo zapytanie do {{ n }} artystów. Każdy dostanie e-mail z linkiem do zapytania i informację, że dostało je kilka osób.{% endblocktranslate %}</p>
+  {% if inquiry.status == "accepted" %}
+    {% for r in answers %}{% if r.status == "accepted" %}
+      <section class="accepted-card" id="accepted" aria-labelledby="accepted-heading">
+        <h2 id="accepted-heading">{% translate "Zaakceptowana oferta" %}</h2>
+        <p>{% blocktranslate with name=r.artist.name %}Wybrany artysta: {{ name }}.{% endblocktranslate %}
+          <a href="mailto:{{ r.artist.user.email }}">{{ r.artist.user.email }}</a></p>
+        <p id="reservation-note">{% translate "To wstępna rezerwacja. Umowę, fakturę lub rachunek i płatność ustalacie z artystą poza serwisem." %}</p>
+      </section>
+    {% endif %}{% endfor %}
+  {% else %}
+    <p role="status">{% blocktranslate count n=contacts|length %}Wysłaliśmy zapytanie do artysty. Dostanie e-mail z linkiem do zapytania.{% plural %}Wysłaliśmy to samo zapytanie do {{ n }} artystów. Każdy dostanie e-mail z linkiem do zapytania i informację, że dostało je kilka osób.{% endblocktranslate %}</p>
+  {% endif %}
+
+  {% if offers %}
+    <h2>{% translate "Oferty" %}</h2>
+    {% if decidable %}<p>{% translate "Akceptacja to wstępna rezerwacja. Umowę, fakturę lub rachunek i płatność ustalacie z artystą poza serwisem." %}</p>{% endif %}
+    {% include "inquiries/_compare.html" %}
+  {% endif %}
+
   <h2>{% translate "Dane kontaktowe" %}</h2>
   <p>{% translate "Te dane są widoczne tylko dla Twojej placówki i tylko tutaj. Nie podawaj ich dalej." %}</p>
   <ul id="contacts">
@@ -16,14 +35,16 @@
       </li>
     {% endfor %}
   </ul>
-  <h2>{% translate "Odpowiedzi artystów" %}</h2>
+  <h2>{% translate "Pozostali artyści" %}</h2>
   <ul id="answers">
-    {% for r in answers %}
+    {% for r in others %}
       <li class="answer-row">
         <h3>{{ r.artist.name }}</h3>
         <p class="answer-status">{% translate "Status" %}: {{ r.get_status_display }}</p>
-        {% include "inquiries/_answer.html" with offer=r.offer_answer decline=r.decline_answer %}
+        {% include "inquiries/_answer.html" with offer=None decline=r.decline_answer %}
       </li>
+    {% empty %}
+      <li>{% translate "Wszyscy adresaci wysłali ofertę." %}</li>
     {% endfor %}
   </ul>
   <h2>{% translate "Treść zapytania" %}</h2>

@@ -573,6 +573,207 @@ def answers_of(inquiry: Inquiry) -> list[InquiryRecipient]:
     return list(rows.order_by("pk"))
 
 
+# --- the institution's decision (US-5.5, D20) -----------------------------------------------------
+
+
+class DecisionRefused(Exception):
+    """The institution cannot accept or reject (already decided, expired, not answered).
+    `message` is Polish and safe to show. Nothing was changed."""
+
+    def __init__(self, message):
+        super().__init__(str(message))
+        self.message = message
+
+
+def offers_of(inquiry: Inquiry) -> list[InquiryRecipient]:
+    """Recipients that sent an offer, cheapest first (for the side-by-side comparison)."""
+    rows = [r for r in answers_of(inquiry) if hasattr(r, "offer_answer")]
+    return sorted(rows, key=lambda r: (r.offer_answer.price_pln, r.pk))
+
+
+def _decision_lock(user, inquiry_id: int, recipient_id: int):
+    """(inquiry, recipient) of the user's own institution, both rows locked, or None (404)."""
+    member = institution_services.member_for(user)
+    if member is None or not user.is_confirmed:
+        return None
+    inquiry = (
+        Inquiry.objects.select_for_update()
+        .filter(pk=inquiry_id, institution_id=member.institution_id)
+        .exclude(status=InquiryStatus.DRAFT)
+        .first()
+    )
+    if inquiry is None:
+        return None
+    recipient = (
+        InquiryRecipient.objects.select_for_update(of=("self",))
+        .select_related("artist__user", "offer_answer")
+        .filter(pk=recipient_id, inquiry=inquiry)
+        .first()
+    )
+    if recipient is None:
+        return None
+    return inquiry, recipient
+
+
+def _check_decidable(inquiry: Inquiry, recipient: InquiryRecipient) -> None:
+    if inquiry.status == InquiryStatus.ACCEPTED:
+        raise DecisionRefused(_("To zapytanie ma już zaakceptowaną ofertę. Nic nie zmieniono."))
+    if recipient.status != RecipientStatus.OFFER_SENT or not hasattr(recipient, "offer_answer"):
+        raise DecisionRefused(_("Ta oferta nie czeka już na decyzję. Nic nie zmieniono."))
+
+
+def _date_text(inquiry: Inquiry, offer: RecipientOffer) -> str:
+    if offer.proposed_date:
+        return offer.proposed_date.strftime("%d.%m.%Y")
+    if inquiry.date_kind == DateKind.FLEXIBLE or inquiry.date_from is None:
+        return str(_("termin elastyczny"))
+    text = inquiry.date_from.strftime("%d.%m.%Y")
+    if inquiry.date_to:
+        text += f" – {inquiry.date_to.strftime('%d.%m.%Y')}"
+    return text
+
+
+def _institution_contact_email(inquiry: Inquiry) -> str:
+    """The institution contact shown to the accepted artist (D9): the author's e-mail, or the
+    first member's when the author account is gone. The institution has no e-mail of its own."""
+    users = _institution_users(inquiry)
+    return users[0].email if users else ""
+
+
+def institution_contact(inquiry: Inquiry) -> dict[str, str]:
+    """What the accepted artist may see of the institution. Call only for the accepted
+    recipient of an accepted inquiry (D9, D20)."""
+    institution = inquiry.institution
+    return {
+        "name": institution.name,
+        "locality": institution.locality,
+        "place": inquiry.place,
+        "email": _institution_contact_email(inquiry),
+    }
+
+
+def accept_offer(user, inquiry_id: int, recipient_id: int) -> InquiryRecipient | None:
+    """Accept one offer as a preliminary reservation (US-5.5, D20).
+
+    One transaction under a lock on the inquiry row, so two members cannot accept two offers:
+    the chosen recipient becomes `accepted`, every other `new` / `offer_sent` recipient
+    `rejected` (`declined` stays), the inquiry `accepted`. E-mails: `offer_accepted` to the
+    artist and to the author (each with the other side's contact), `other_artist_chosen` to each
+    artist moved to `rejected`. Returns None for a foreign or unknown row (404); raises
+    `DecisionRefused` otherwise (nothing changed, nothing queued)."""
+    with transaction.atomic():
+        locked = _decision_lock(user, inquiry_id, recipient_id)
+        if locked is None:
+            return None
+        inquiry, chosen = locked
+        _check_decidable(inquiry, chosen)
+        offer = chosen.offer_answer
+        if offer.valid_until < today():
+            raise DecisionRefused(_("Ta oferta wygasła. Nie można jej już zaakceptować."))
+        others = list(
+            inquiry.recipients.select_for_update(of=("self",))
+            .select_related("artist__user")
+            .filter(status__in=[RecipientStatus.NEW, RecipientStatus.OFFER_SENT])
+            .exclude(pk=chosen.pk)
+            .order_by("pk")
+        )
+        chosen.status = RecipientStatus.ACCEPTED
+        chosen.save(update_fields=["status"])
+        InquiryRecipient.objects.filter(pk__in=[r.pk for r in others]).update(
+            status=RecipientStatus.REJECTED
+        )
+        now = timezone.now()
+        inquiry.status = InquiryStatus.ACCEPTED
+        inquiry.updated_at = now
+        inquiry.save(update_fields=["status", "updated_at"])
+        inquiry = Inquiry.objects.select_related("institution").get(pk=inquiry.pk)
+        _notify_accepted(inquiry, chosen, offer)
+        for other in others:
+            notify(
+                Kind.OTHER_ARTIST_CHOSEN,
+                f"other_artist_chosen:{other.pk}",
+                other.artist.user,
+                {"cta_url": _received_url(inquiry)},
+            )
+        analytics.track(
+            "offer_accepted",
+            actor=user,
+            obj=inquiry,
+            inquiry_id=inquiry.pk,
+            response_hours=round(max((now - offer.created_at).total_seconds(), 0) / 3600, 1),
+        )
+    return chosen
+
+
+def _received_url(inquiry: Inquiry) -> str:
+    return f"{settings.SITE_URL}{reverse('inquiries:received', args=[inquiry.pk])}"
+
+
+def _notify_accepted(inquiry: Inquiry, chosen: InquiryRecipient, offer: RecipientOffer) -> None:
+    summary = {
+        "date": _date_text(inquiry, offer),
+        "place": inquiry.place,
+        "children_count": inquiry.children_count,
+        "price": f"{offer.price_pln:.2f}".replace(".", ","),
+        "billing_form": offer.get_billing_form_display(),
+        "includes": offer.includes,
+    }
+    contact = institution_contact(inquiry)
+    notify(
+        Kind.OFFER_ACCEPTED,
+        f"offer_accepted:{chosen.pk}:artist",
+        chosen.artist.user,
+        {
+            **summary,
+            "cta_url": _received_url(inquiry),
+            "side": "artist",
+            "contact_name": f"{contact['name']}, {contact['locality']}",
+            "contact_email": contact["email"],
+        },
+    )
+    url = f"{settings.SITE_URL}{reverse('inquiries:sent', args=[inquiry.pk])}"
+    for user in _institution_users(inquiry):
+        key = f"offer_accepted:{chosen.pk}:institution"
+        if inquiry.author_id is None:
+            key += f":{user.pk}"
+        notify(
+            Kind.OFFER_ACCEPTED,
+            key,
+            user,
+            {
+                **summary,
+                "cta_url": url,
+                "side": "institution",
+                "contact_name": chosen.artist.name,
+                "contact_email": chosen.artist.user.email,
+            },
+        )
+
+
+def reject_offer(user, inquiry_id: int, recipient_id: int) -> InquiryRecipient | None:
+    """Reject one offer (US-5.5): that recipient becomes `rejected`, nothing else changes and no
+    e-mail is sent (the catalog has no row for it). Same return and errors as `accept_offer`."""
+    with transaction.atomic():
+        locked = _decision_lock(user, inquiry_id, recipient_id)
+        if locked is None:
+            return None
+        inquiry, recipient = locked
+        _check_decidable(inquiry, recipient)
+        recipient.status = RecipientStatus.REJECTED
+        recipient.save(update_fields=["status"])
+        analytics.track("offer_rejected", actor=user, obj=inquiry, inquiry_id=inquiry.pk)
+    return recipient
+
+
+def accepted_contact(user, inquiry_id: int) -> dict[str, str] | None:
+    """The institution contact for the artist's own accepted row (D9), else None: another artist,
+    a rejected or not yet accepted row never gets it."""
+    row = _received_row(user, inquiry_id)
+    if row is None or row.status != RecipientStatus.ACCEPTED:
+        return None
+    return institution_contact(row.inquiry)
+
+
 # --- the session stash --------------------------------------------------------------------------
 
 

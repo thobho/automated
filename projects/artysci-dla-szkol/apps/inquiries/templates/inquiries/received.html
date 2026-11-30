@@ -12,6 +12,18 @@
   <p id="recipient-count">{% blocktranslate count n=artist_count %}To zapytanie dostałeś tylko Ty.{% plural %}To samo zapytanie dostało {{ n }} artystów (w tym Ty).{% endblocktranslate %}</p>
   {% include "inquiries/_details.html" %}
 
+  {% if contact %}
+    <section aria-labelledby="contact-heading" id="institution-contact">
+      <h2 id="contact-heading">{% translate "Kontakt do placówki" %}</h2>
+      <p>{% translate "Placówka zaakceptowała Twoją ofertę jako wstępną rezerwację. Umowę, fakturę lub rachunek i płatność ustalacie z placówką poza serwisem." %}</p>
+      <dl>
+        <dt>{% translate "Placówka" %}</dt><dd>{{ contact.name }}, {{ contact.locality }}</dd>
+        <dt>{% translate "Miejsce występu" %}</dt><dd>{{ contact.place }}</dd>
+        <dt>{% translate "E-mail" %}</dt><dd><a href="mailto:{{ contact.email }}">{{ contact.email }}</a></dd>
+      </dl>
+    </section>
+  {% endif %}
+
   {% if can_answer %}
     <h2>{% translate "Twoja odpowiedź" %}</h2>
     <p>{% translate "Odpowiedź możesz wysłać tylko raz i nie można jej później zmienić. Podaj cenę brutto, czyli kwotę, którą zapłaci placówka." %}</p>

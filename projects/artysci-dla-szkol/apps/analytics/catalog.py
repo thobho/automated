@@ -24,7 +24,9 @@ EVENT_CATALOG: dict[str, frozenset[str]] = {
     "offer_sent": frozenset({"inquiry_id", "response_hours"}),
     "inquiry_declined": frozenset({"inquiry_id", "reason"}),
     "inquiry_answered": frozenset({"inquiry_id", "response_hours", "answer"}),
+    # US-5.5: ids and hours only; never the price, names or e-mails.
     "offer_accepted": frozenset({"inquiry_id", "response_hours"}),
+    "offer_rejected": frozenset({"inquiry_id"}),
     "performance_confirmed": frozenset({"inquiry_id"}),
     # US-4.2: closed-list filter values and whole numbers only, never free text.
     # US-4.3: a flag and a word count for the typed text, never the text.

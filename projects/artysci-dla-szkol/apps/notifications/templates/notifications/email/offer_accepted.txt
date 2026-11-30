@@ -1,1 +1,12 @@
-{% extends "notifications/email/base.txt" %}{% load i18n %}{% block body %}{% translate "Oferta została zaakceptowana. Dane kontaktowe drugiej strony zobaczysz po zalogowaniu do serwisu." %}{% endblock %}{% block reason %}{% translate "Dostajesz tę wiadomość, bo oferta w Twoim zapytaniu została zaakceptowana. Jest niezbędna do działania zapytań." %}{% endblock %}
+{% extends "notifications/email/base.txt" %}{% load i18n %}{% block body %}{% if side == "artist" %}{% translate "Placówka zaakceptowała Twoją ofertę jako wstępną rezerwację." %}{% elif side == "institution" %}{% translate "Zaakceptowałeś ofertę jako wstępną rezerwację." %}{% else %}{% translate "Oferta została zaakceptowana. Dane kontaktowe drugiej strony zobaczysz po zalogowaniu do serwisu." %}{% endif %}{% if date %}
+
+{% translate "Termin" %}: {{ date }}
+{% translate "Miejsce" %}: {{ place }}
+{% translate "Liczba dzieci" %}: {{ children_count }}
+{% translate "Cena brutto" %}: {{ price }} zł
+{% translate "Forma rozliczenia" %}: {{ billing_form }}
+{% translate "Co obejmuje cena" %}: {{ includes }}
+
+{% translate "Kontakt do drugiej strony" %}: {{ contact_name }}, {{ contact_email }}
+
+{% translate "To wstępna rezerwacja. Umowę, fakturę lub rachunek i płatność ustalacie między sobą poza serwisem." %}{% endif %}{% endblock %}{% block reason %}{% translate "Dostajesz tę wiadomość, bo oferta w Twoim zapytaniu została zaakceptowana. Jest niezbędna do działania zapytań." %}{% endblock %}
