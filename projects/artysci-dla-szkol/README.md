@@ -38,7 +38,7 @@ Docker with Compose, and uv). Run from this folder.
 | `make up-lite` | `postgres:17` (shared_buffers 64MB, 256m limit) + Mailpit (64m). Fits a 4 GB machine. |
 | `make web` | migrate, then `runserver` natively on `127.0.0.1:18001` (talks to the lite stack) |
 | `make worker` | native Procrastinate worker on all queues (see "Background jobs") |
-| `make seed` | synthetic data, idempotent: 10 artists, 5 institutions with their roles (`@example.invalid`, no passwords), 6 synthetic RSPO entries, 3 synthetic inquiries (one demo offer, one decline, read marks), placeholder v1 of each legal document ("PROJEKT – tekst zastępczy…") |
+| `make seed` | synthetic data, idempotent: 10 artists and 16 published demo artists with generated posters, 5 institutions with their roles (`@example.invalid`, no passwords), 6 synthetic RSPO entries, 3 synthetic inquiries (one demo offer, one decline, read marks), placeholder v1 of each legal document ("PROJEKT – tekst zastępczy…") |
 | `make up-full` | lite + MinIO + `web` (gunicorn) and `worker` containers built from `Dockerfile` |
 | `make down` | stop and remove all containers (data stays in the state dir) |
 | `make test` / `make lint` | pytest with coverage / ruff + format check + migrations check |
@@ -136,6 +136,9 @@ is missing. All variables are documented in [`.env.example`](.env.example).
 absolute URLs of canonical links, Open Graph tags, JSON-LD and the sitemap. It is required in
 `prod` (no default), defaults to the LAN address `http://192.168.68.62:8100` in `pirx` and to
 `http://localhost:8000` in dev and test.
+
+`DEMO_DATA_ENABLED` (default false; true in dev, test and pirx) allows `manage.py seed` to create
+the synthetic demo set. It is off in `prod`, where the command refuses before writing anything.
 
 ## Search engine visibility (US-3.4)
 
@@ -1134,6 +1137,22 @@ What the page and its preview guarantee, and where it is tested:
 - Load-test data (dev/test only): `uv run python manage.py catalog_fake_entries --count 200` (`--seed`
   defaults to 0; `--delete` removes only the synthetic `fake-*@example.invalid` users and their rows).
 - The badge "zweryfikowany" depends on `listing.is_verified()`, which returns False until US-8.3.
+
+### Demo artists (E12/US-12.7)
+
+- `manage.py seed` (and `make seed`) adds `demo01..16@example.invalid`: varied types (theatre,
+  music, workshops, illusion, science show, other), all 16 voivodeships, different age groups,
+  topics and forms, 1-3 offers each with a price and duration, and one published page per artist.
+- Each artist gets one locally generated abstract PNG poster (Pillow: shapes and the artist's
+  initials in the page-theme colours; no people, no external assets) stored through
+  `apps.core.uploads.store_upload` with alternative text. The catalog card uses it as the main
+  image.
+- Pages are published through the normal `profiles.publication.publish` service, so they have a
+  snapshot, catalog row and the required statements. Logic: `apps/artists/demo.py`,
+  `seed_demo_artists()`.
+- Idempotent: a second run only fills what is missing and never overwrites what an artist
+  changed. `DEMO_DATA_ENABLED` (default false; on in dev, test and pirx) gates the command, so
+  production settings refuse with `CommandError` before creating anything.
 
 ### Catalog performance and the load test (US-4.7, D131)
 
