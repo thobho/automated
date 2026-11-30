@@ -20,6 +20,9 @@ EVENT_CATALOG: dict[str, frozenset[str]] = {
     "profile_published": frozenset({"profile_id", "completeness_percent"}),
     "profile_withdrawn": frozenset({"profile_id"}),
     "inquiry_sent": frozenset({"inquiry_id", "artist_count"}),
+    # US-5.4: hours from sending the inquiry to the offer; the closed decline reason. No price.
+    "offer_sent": frozenset({"inquiry_id", "response_hours"}),
+    "inquiry_declined": frozenset({"inquiry_id", "reason"}),
     "inquiry_answered": frozenset({"inquiry_id", "response_hours", "answer"}),
     "offer_accepted": frozenset({"inquiry_id", "response_hours"}),
     "performance_confirmed": frozenset({"inquiry_id"}),

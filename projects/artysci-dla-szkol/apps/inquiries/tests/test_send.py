@@ -220,7 +220,7 @@ def accepted(artists):
         trust.record_acceptance(artist.user, ["terms", "privacy"])
 
 
-def test_recipient_sees_the_inquiry_read_only_others_get_404(member, artists):
+def test_recipient_sees_the_inquiry_with_answer_forms_others_get_404(member, artists):
     accepted(artists)
     _, inquiry = sent_inquiry(member, artists[:2])
     path = reverse("inquiries:received", args=[inquiry.pk])
@@ -228,7 +228,8 @@ def test_recipient_sees_the_inquiry_read_only_others_get_404(member, artists):
     html = response.content.decode()
     assert response.status_code == 200
     assert "2 artystów (w tym Ty)" in html and "Aula na parterze" in html
-    assert "<form" not in html.split("<main", 1)[1]
+    # US-5.4: the only forms are the two answers (offer, decline)
+    assert 'id="offer-form"' in html and 'id="decline-form"' in html
     assert logged_in(artists[2].user).get(path).status_code == 404
 
 

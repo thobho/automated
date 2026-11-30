@@ -92,7 +92,7 @@ _ENTRIES = (
     ),
     Entry(
         Kind.OFFER_RECEIVED, 7, Recipient.INSTITUTION, OptOut.NEVER, _t("offer_received"),
-        _("Otrzymano ofertę lub odmowę"), _("Zobacz odpowiedź"),
+        _("Otrzymano ofertę lub odmowę"), _("Zobacz odpowiedź"), triggered=True,
     ),
     Entry(
         Kind.OFFER_ACCEPTED, 8, Recipient.BOTH, OptOut.NEVER, _t("offer_accepted"),

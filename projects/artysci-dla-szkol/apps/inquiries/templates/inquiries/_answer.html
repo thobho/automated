@@ -1,0 +1,16 @@
+{% load i18n %}{% comment %}The artist's answer, read-only (US-5.4). Expects `offer` or `decline`.{% endcomment %}
+{% if offer %}
+  <dl class="answer answer-offer">
+    <dt>{% translate "Cena brutto" %}</dt><dd>{{ offer.price_pln|floatformat:2 }} zł</dd>
+    <dt>{% translate "Forma rozliczenia" %}</dt><dd>{{ offer.get_billing_form_display }}</dd>
+    <dt>{% translate "Co obejmuje cena" %}</dt><dd>{{ offer.includes|linebreaksbr }}</dd>
+    {% if offer.conditions %}<dt>{% translate "Warunki" %}</dt><dd>{{ offer.conditions|linebreaksbr }}</dd>{% endif %}
+    {% if offer.proposed_date %}<dt>{% translate "Proponowany termin" %}</dt><dd>{{ offer.proposed_date|date:"j E Y" }}</dd>{% endif %}
+    <dt>{% translate "Oferta ważna do" %}</dt><dd>{{ offer.valid_until|date:"j E Y" }}</dd>
+  </dl>
+{% elif decline %}
+  <dl class="answer answer-decline">
+    <dt>{% translate "Powód odmowy" %}</dt><dd>{{ decline.get_reason_display }}</dd>
+    {% if decline.comment %}<dt>{% translate "Komentarz" %}</dt><dd>{{ decline.comment|linebreaksbr }}</dd>{% endif %}
+  </dl>
+{% endif %}
