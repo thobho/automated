@@ -4,6 +4,7 @@ from datetime import timedelta
 
 import pytest
 from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
 from django.urls import reverse
 from django.utils import timezone
 
@@ -187,11 +188,19 @@ def test_constant_number_of_queries(member, artists, django_assert_max_num_queri
 
 
 def test_no_institution_contact_on_inbox_or_detail(member, artists):
+    # The institution side has no phone field (Institution / InstitutionMember / User): the name
+    # and the e-mail are the member's only contact data, so both must stay hidden (US-5.5).
+    member.user.full_name = "Anna Kontaktowa"
+    member.user.save(update_fields=["full_name"])
     inquiry = make_inquiry(member, [artists[0]])
     client = logged_in(artists[0].user)
     for path in (inbox_url(), reverse("inquiries:received", args=[inquiry.pk])):
-        html = client.get(path).content.decode()
+        response = client.get(path)
+        assert response.status_code == 200
+        html = response.content.decode()
+        assert member.institution.name in html  # the row/detail is really rendered
         assert member.user.email not in html
+        assert "Anna Kontaktowa" not in html and "Kontaktowa" not in html
         assert "mailto:" not in html and "tel:" not in html
 
 
@@ -207,8 +216,33 @@ def test_detail_shows_status_and_badge(member, artists):
     assert "dostało 2 artystów" in html
 
 
-def test_migration_defaults_existing_rows(member, artists):
-    make_inquiry(member, [artists[0]])
-    with connection.cursor() as cursor:
-        cursor.execute("select status, read_at from inquiries_inquiryrecipient")
-        assert cursor.fetchall() == [("new", None)]
+@pytest.mark.django_db(transaction=True)
+def test_migration_0003_defaults_existing_rows(member, artists):
+    """Run 0003 on a recipient row that existed before it: status becomes `new`, read_at NULL."""
+    before = [("inquiries", "0002_sent_at_and_new_status")]
+    after = [("inquiries", "0003_recipient_status_and_read_at")]
+    executor = MigrationExecutor(connection)
+    executor.migrate(before)
+    try:
+        old = executor.loader.project_state(before).apps
+        OldInquiry = old.get_model("inquiries", "Inquiry")
+        OldRecipient = old.get_model("inquiries", "InquiryRecipient")
+        assert "status" not in {f.name for f in OldRecipient._meta.get_fields()}
+        inquiry = OldInquiry.objects.create(
+            institution_id=member.institution_id,
+            author_id=member.user_id,
+            status="new",
+            date_kind="flexible",
+            place="Szkoła Rola, Wrocław",
+            children_count=25,
+            sent_at=timezone.now(),
+        )
+        recipient = OldRecipient.objects.create(inquiry_id=inquiry.pk, artist_id=artists[0].pk)
+    finally:
+        executor = MigrationExecutor(connection)
+        executor.loader.build_graph()
+        executor.migrate(executor.loader.graph.leaf_nodes())
+    new = MigrationExecutor(connection).loader.project_state(after).apps
+    migrated = new.get_model("inquiries", "InquiryRecipient").objects.get(pk=recipient.pk)
+    assert migrated.status == "new"
+    assert migrated.read_at is None
