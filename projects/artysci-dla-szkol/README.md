@@ -1247,6 +1247,21 @@ belongs to the artist and is published).
 - A field with an error has `aria-invalid="true"` and `aria-describedby` pointing at its message.
 - Browser test: `tests/e2e/test_inquiry_form.py`.
 
+### "Sprawdź termin" on the artist page (US-3.5)
+- On the published page `/artysci/<slug>/` the three "Sprawdź termin" buttons (top, inquiry
+  section, pinned phone button) open `/zapytania/nowe/<slug>/`; each offer card has "Zapytaj o tę
+  ofertę" → `/zapytania/nowe/<slug>/?oferta=<offer id>`.
+- `services.preselected_offer()` accepts the parameter only for a published offer of that artist
+  (same rule as the form: the title is on the publication snapshot). Anything else (another
+  artist's or an unpublished offer, an unknown id, text) is ignored: 200, no offer chosen. Values
+  kept in the session (the login round trip) win over the parameter; `next` keeps `?oferta=`.
+- An offer renamed or deleted after publication loses its link until the page is updated.
+- On the owner's preview and private preview links the section shows a disabled button with
+  "Przycisk zadziała po publikacji strony." (top and pinned buttons scroll to it), so nobody lands
+  on a 404. Still no e-mail or phone on the page (D9).
+- Tests: `apps/profiles/tests/test_inquiry_links.py`, `apps/inquiries/tests/test_offer_link.py`,
+  browser test `tests/e2e/test_inquiry_links.py`.
+
 ### Sending an inquiry (US-5.2, D136)
 - In the catalog an institution user ticks up to 3 artists ("Zapytaj"); the choice is kept in the URL
   (`?artysta=<slug>&artysta=<slug>`), so filters and pages keep it. "Zapytaj wybranych" opens
