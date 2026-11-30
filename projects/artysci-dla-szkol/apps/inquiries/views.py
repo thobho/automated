@@ -15,6 +15,7 @@ from apps.institutions import services as institution_services
 
 from . import services
 from .forms import InquiryForm
+from .models import RecipientStatus
 
 
 def _form(request, artists, action):
@@ -146,15 +147,33 @@ def sent(request, inquiry_id):
 @role_required("artist")
 @require_GET
 def received(request, inquiry_id):
-    """The inquiry as the recipient artist sees it, read-only (the inbox is US-5.3). Another
-    artist gets 404."""
-    found = services.received_for(request.user, inquiry_id)
-    if found is None:
+    """Inbox detail: the inquiry as the recipient artist sees it, with their own status and the
+    institution's verification. The first open sets `read_at`. Another artist gets 404."""
+    row = services.open_received(request.user, inquiry_id)
+    if row is None:
         raise Http404
-    inquiry, artist = found
+    inquiry = row.inquiry
     context = {
         "inquiry": inquiry,
-        "artist": artist,
+        "artist": row.artist,
+        "recipient": row,
+        "institution": inquiry.institution,
         "artist_count": services.recipient_count(inquiry),
     }
     return render(request, "inquiries/received.html", context)
+
+
+@never_cache
+@role_required("artist")
+@require_GET
+def inbox(request):
+    """The artist's inbox (US-5.3): sent inquiries, newest first, 20 per page, optional
+    `?status=` filter that works without JavaScript."""
+    status = request.GET.get("status", "")
+    page = services.inbox_for(request.user, status=status, page=request.GET.get("page"))
+    context = {
+        "page": page,
+        "status": status if status in RecipientStatus.values else "",
+        "statuses": RecipientStatus.choices,
+    }
+    return render(request, "inquiries/inbox.html", context)

@@ -5,6 +5,7 @@ from . import views
 app_name = "inquiries"
 
 urlpatterns = [
+    path("panel/zapytania/", views.inbox, name="inbox"),
     path("zapytania/nowe/", views.new_many, name="new_many"),
     path("zapytania/nowe/<slug:slug>/", views.new, name="new"),
     path("zapytania/<int:inquiry_id>/", views.detail, name="detail"),

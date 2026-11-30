@@ -81,12 +81,32 @@ class Inquiry(models.Model):
         return f"Inquiry {self.pk}"
 
 
+class RecipientStatus(models.TextChoices):
+    """One artist's own status of an inquiry (E5 lifecycle, D138). Each of up to 3 artists answers
+    separately. Only `new` is set so far; later stories (US-5.4 ...) set the rest."""
+
+    NEW = "new", _("nowe")
+    OFFER_SENT = "offer_sent", _("oferta wysłana")
+    DECLINED = "declined", _("odrzucone przez artystę")
+    ACCEPTED = "accepted", _("zaakceptowane")
+    REJECTED = "rejected", _("odrzucone przez placówkę")
+    EXPIRED = "expired", _("wygasłe")
+    CANCELLED = "cancelled", _("anulowane")
+    PERFORMED = "performed", _("zrealizowane")
+    NOT_PERFORMED = "not_performed", _("niezrealizowane")
+
+
 class InquiryRecipient(models.Model):
-    """One artist an inquiry goes to. A separate row so US-5.2 can add up to 3 (D19)."""
+    """One artist an inquiry goes to. A separate row so US-5.2 can add up to 3 (D19); it carries
+    that artist's own status and when they first opened the inquiry (US-5.3)."""
 
     inquiry = models.ForeignKey(Inquiry, on_delete=models.CASCADE, related_name="recipients")
     artist = models.ForeignKey(Artist, on_delete=models.CASCADE, related_name="+")
     created_at = models.DateTimeField(default=timezone.now)
+    status = models.CharField(
+        _("status"), max_length=16, choices=RecipientStatus.choices, default=RecipientStatus.NEW
+    )
+    read_at = models.DateTimeField(_("otwarto"), null=True, blank=True)
 
     class Meta:
         verbose_name = _("adresat zapytania")
@@ -94,6 +114,9 @@ class InquiryRecipient(models.Model):
         constraints = [
             models.UniqueConstraint(fields=("inquiry", "artist"), name="inquiry_recipient_unique")
         ]
+        # the inbox: one artist's recipient rows (optionally one status); the sent time lives on
+        # the inquiry and is joined by primary key, so this index serves the lookup (D138)
+        indexes = [models.Index(fields=("artist", "status"), name="inqrecipient_inbox")]
 
     def __str__(self) -> str:
         return f"InquiryRecipient {self.pk}"

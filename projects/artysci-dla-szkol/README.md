@@ -1253,5 +1253,18 @@ belongs to the artist and is published).
   records `inquiry_sent` (count only). A second POST sends nothing.
 - The confirmation page `/zapytania/<id>/wyslane/` shows each artist's contact (the account e-mail)
   to members of the sending institution only; everyone else gets 404. The artist opens
-  `/zapytania/<id>/otrzymane/` (read-only until the inbox, US-5.3).
+  `/zapytania/<id>/otrzymane/`.
 - Browser test: `tests/e2e/test_inquiry_send.py`.
+
+### Artist inbox (US-5.3)
+
+- `/panel/zapytania/` (artists only) lists the sent inquiries addressed to the artist, newest sent first,
+  20 per page: institution, verified/unverified badge, date or "elastycznie", place, children,
+  "wysłane do N artystów" when N > 1, the artist's own status and an unread mark (text, not only colour).
+  `?status=<value>` filters without JavaScript. Drafts never show.
+- The status lives on `InquiryRecipient` (`RecipientStatus`, whole E5 lifecycle; only `new` is set so
+  far), with `read_at`. The detail page `/zapytania/<id>/otrzymane/` sets `read_at` on the first open only.
+  The navigation shows "Zapytania (n nowych)" for artists. No institution contact appears before
+  acceptance (D9, D138).
+- Code: `services.inbox_for`, `open_received`, `unread_count`; `apps/inquiries/context.py`.
+  Tests: `apps/inquiries/tests/test_inbox.py`, browser test `tests/e2e/test_artist_inbox.py`.
