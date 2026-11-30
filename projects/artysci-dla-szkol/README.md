@@ -1301,3 +1301,21 @@ belongs to the artist and is published).
   (response hours) and `inquiry_declined` (reason), no price or personal data.
 - The institution sees every answer on `/zapytania/<id>/wyslane/`.
 - Tests: `apps/inquiries/tests/test_answers.py`, browser test `tests/e2e/test_inquiry_answer.py`.
+
+### Institution decision (US-5.5)
+
+- On `/zapytania/<id>/wyslane/` the offers are compared side by side (a real table, one column per
+  offer: gross price, billing form, what it includes, conditions, proposed date, valid until; stacked
+  below 48 em). Declined and unanswered artists are listed below.
+- "Akceptuj" opens a confirmation page (D20: preliminary reservation; contract, invoice and payment
+  outside the platform); the POST there accepts. "Odrzuć" is a POST button. Both work without JavaScript.
+- `services.accept_offer` runs under a row lock on the inquiry: the chosen recipient becomes `accepted`,
+  other `new` / `offer_sent` recipients `rejected`, `declined` stays, the inquiry `accepted`; only one
+  acceptance per inquiry and only for an offer valid today or later (D140). `reject_offer` sets only
+  that recipient to `rejected` and sends no e-mail.
+- E-mails: `offer_accepted` to the artist and the author with a summary and the other side's contact,
+  `other_artist_chosen` to each artist moved to `rejected` (no name, no price). Events `offer_accepted`
+  and `offer_rejected` carry ids and hours only.
+- The accepted artist sees the institution contact on `/zapytania/<id>/otrzymane/`; nobody else does.
+- Tests: `apps/inquiries/tests/test_decision.py`, `test_decision_postgres.py` (parallel accepts),
+  browser test `tests/e2e/test_inquiry_decision.py`.
