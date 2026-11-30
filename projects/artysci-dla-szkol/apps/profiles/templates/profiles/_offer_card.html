@@ -10,4 +10,7 @@
   {% elif not block.price_note_once %}
     <p class="offer__price">{% translate "Cena na zapytanie" %}</p>
   {% endif %}
+  {% if content.inquiry_slug and offer.offer_id %}
+    <p class="offer__ask"><a href="{% url 'inquiries:new' content.inquiry_slug %}?oferta={{ offer.offer_id }}">{% translate "Zapytaj o tę ofertę" %}</a></p>
+  {% endif %}
 </li>

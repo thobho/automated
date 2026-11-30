@@ -20,11 +20,12 @@ from .forms import DeclineForm, InquiryForm, OfferForm
 from .models import RecipientStatus
 
 
-def _form(request, artists, action):
+def _form(request, artists, action, offer=None):
     """The form for 1-3 resolved artists. An institution member gets a stored draft; if their
     e-mail is not confirmed yet they go to log in (which confirms it) with `next` pointing at
     that draft, so it opens in whichever browser they confirm in. An anonymous visitor gets
-    their values kept in the session and goes to log in, with `next` pointing back here."""
+    their values kept in the session and goes to log in, with `next` pointing back here.
+    `offer` preselects an offer on a fresh form; values kept in the session win over it."""
     key = "+".join(a.slug for a in artists)
     member = institution_services.member_for(request.user)
     ready = member is not None and request.user.is_confirmed
@@ -43,8 +44,12 @@ def _form(request, artists, action):
         status = 400
     else:
         initial = services.stashed(request.session, key)
-        if initial is None and member is not None:
-            initial = {"place": services.default_place(member.institution)}
+        if initial is None:
+            initial = {}
+            if member is not None:
+                initial["place"] = services.default_place(member.institution)
+            if offer is not None:
+                initial["offer"] = offer
         form = InquiryForm(initial=initial or {}, artist=artists[0], multiple=many)
         status = 200
     context = {
@@ -65,11 +70,15 @@ def _form(request, artists, action):
 @role_required("anonymous", "institution")
 @require_http_methods(["GET", "HEAD", "POST"])
 def new(request, slug):
-    """The form for one published artist (the profile page's button)."""
+    """The form for one published artist (the profile page's buttons). `?oferta=<id>` (an offer
+    card's link) preselects that offer when it is one of the artist's published offers."""
     artist = services.published_artist(slug)
     if artist is None:
         raise Http404
-    return _form(request, [artist], reverse("inquiries:new", args=[slug]))
+    offer = None
+    if request.method != "POST":
+        offer = services.preselected_offer(artist, request.GET.get("oferta"))
+    return _form(request, [artist], reverse("inquiries:new", args=[slug]), offer)
 
 
 @never_cache

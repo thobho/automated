@@ -39,6 +39,10 @@
 }
 .artist-page a.button { color: var(--accent-ink); }
 .button:hover, .button:focus-visible { background: var(--accent-hover); }
+/* Previews (US-3.5): the date button is shown but works only on the published page. */
+button.button[disabled] { border: 0; font-size: inherit; cursor: not-allowed; opacity: .6; }
+button.button[disabled]:hover { background: var(--accent); }
+.inquiry__note { color: var(--muted); margin: .6rem 0 0; }
 
 .page-nav ul { list-style: none; display: flex; gap: 1.25rem; flex-wrap: wrap; padding: .75rem 0; margin: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .page-nav a { color: var(--link); }
@@ -50,6 +54,8 @@
 .offer { background: var(--card); border: 1px solid var(--line); border-radius: .5rem; padding: 1rem 1.25rem; }
 .offer p { margin: 0 0 .5rem; }
 .offer__price { font-weight: 600; color: var(--ink); }
+.offer .offer__ask { margin: .75rem 0 0; }
+.offer__ask a { color: var(--link); font-weight: 600; font-family: "Helvetica Neue", Arial, sans-serif; }
 .offers-more { margin-top: 1rem; }
 .offers-more__toggle { border: 0; cursor: pointer; font: inherit; font-weight: 600; margin-bottom: 1rem; }
 .offers-more__toggle[hidden], .offers-more [hidden] { display: none; }

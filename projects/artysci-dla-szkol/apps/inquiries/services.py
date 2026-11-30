@@ -91,6 +91,16 @@ def published_offers(artist: Artist) -> list[Offer]:
     return list(Offer.objects.filter(artist=artist, title__in=titles))
 
 
+def preselected_offer(artist: Artist, raw: str | None) -> int | None:
+    """The offer named by the public page's "Zapytaj o tę ofertę" link (`?oferta=<id>`, US-3.5),
+    or None. Only a published offer of this artist counts; anything else (unknown id, another
+    artist's or an unpublished offer, not a number) is ignored without an error."""
+    if not raw or not (raw.isascii() and raw.isdigit()) or len(raw) > 18:
+        return None
+    offer_id = int(raw)
+    return offer_id if offer_id in {o.pk for o in published_offers(artist)} else None
+
+
 def default_place(institution: Institution) -> str:
     return f"{institution.name}, {institution.locality}"[:300]
 
