@@ -7,6 +7,6 @@
     <a class="button" href="{% url 'inquiries:new' content.inquiry_slug %}">{% translate "Sprawdź termin" %}</a>
   {% else %}
     <button type="button" class="button" disabled aria-describedby="inquiry-note">{% translate "Sprawdź termin" %}</button>
-    <p class="note" id="inquiry-note">{% translate "Przycisk zadziała po publikacji strony." %}</p>
+    <p class="inquiry__note" id="inquiry-note">{% translate "Przycisk zadziała po publikacji strony." %}</p>
   {% endif %}
 </section>

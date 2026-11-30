@@ -447,11 +447,13 @@ def test_every_change_stays_private_until_update(change):
 
 
 def _shown(page):
-    """The page without the signed URLs (they change over time)."""
+    """The page without the signed URLs (they change over time) and the offer ids behind the
+    "Zapytaj o tę ofertę" links (a renamed or deleted offer loses its link at once, see
+    test_inquiry_links)."""
     return (
         page.hero.name,
         page.hero.city,
-        page.offers,
+        [(o.title, o.description, o.price_note, o.tags) for o in page.offers],
         page.theme,
         [p.alt for p in page.photos],
         [v.title for v in page.videos],
