@@ -38,7 +38,7 @@ Docker with Compose, and uv). Run from this folder.
 | `make up-lite` | `postgres:17` (shared_buffers 64MB, 256m limit) + Mailpit (64m). Fits a 4 GB machine. |
 | `make web` | migrate, then `runserver` natively on `127.0.0.1:18001` (talks to the lite stack) |
 | `make worker` | native Procrastinate worker on all queues (see "Background jobs") |
-| `make seed` | synthetic data, idempotent: 10 artists, 5 institutions with their roles (`@example.invalid`, no passwords), 6 synthetic RSPO entries, 3 synthetic inquiries (one demo offer, one decline, read marks), placeholder v1 of each legal document ("PROJEKT – tekst zastępczy…") |
+| `make seed` | synthetic data, idempotent: 10 artists, 5 institutions with their roles (`@example.invalid`, no passwords), 6 synthetic RSPO entries, 4 synthetic inquiries (one demo offer, one decline, read marks, one accepted with a performance two days ago), placeholder v1 of each legal document ("PROJEKT – tekst zastępczy…") |
 | `make up-full` | lite + MinIO + `web` (gunicorn) and `worker` containers built from `Dockerfile` |
 | `make down` | stop and remove all containers (data stays in the state dir) |
 | `make test` / `make lint` | pytest with coverage / ruff + format check + migrations check |
@@ -395,12 +395,15 @@ Code in `apps/accounts/roles.py` (rules) and `apps/accounts/permissions.py` (vie
   covered.
 - `make seed` gives the seed accounts their roles: `artysta01..10` have an artist record,
   `szkola01..05` are members of institutions made from the synthetic RSPO rows. It also creates
-  three synthetic inquiries from `szkola01..03` to `artysta01..03` (one `draft` with 1 artist,
-  one `new` with 1 and one `new` with 3). On the three-artist `new` inquiry the first artist has
-  a demo offer (1500,00 zł gross, faktura VAT, valid 14 days), the second a decline ("poza
-  obszarem") and the third an unread `new`; the single-artist `new` inquiry is marked read. The
-  seed writes those rows directly (no `send_offer` / `decline`, so no e-mail and no analytics
-  event), marks those demo artists published and queues no e-mail.
+  four synthetic inquiries from `szkola01..03` to `artysta01..03` (one `draft` with 1 artist,
+  one `new` with 1, one `new` with 3 and one `accepted` with 1). On the three-artist `new`
+  inquiry the first artist has a demo offer (1500,00 zł gross, faktura VAT, valid 14 days), the
+  second a decline ("poza obszarem") and the third an unread `new`; the single-artist `new`
+  inquiry is marked read. The `accepted` inquiry has one accepted recipient with a 900,00 zł
+  gross offer (rachunek) and a performance date two days ago, so the "Czy występ się odbył?"
+  page can be shown; it has no performance answer yet. The seed writes those rows directly (no
+  `send_offer` / `decline` / `accept_offer`, so no e-mail and no analytics event), marks those
+  demo artists published and queues no e-mail.
 
 ## Legal documents (US-8.1)
 
