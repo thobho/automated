@@ -45,6 +45,7 @@ def test_catalog_has_the_agreed_events():
         "inquiry_answered",
         "offer_accepted",
         "offer_rejected",
+        "inquiry_expired",
         "performance_confirmed",
         "notice_published",
         "notice_applied",

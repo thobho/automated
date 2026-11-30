@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Czy występ się odbył?" %} – {% translate "Artyści dla szkół" %}{% endblock %}
+
+{% block content %}
+  <p><a href="{{ back_url }}">{% translate "← Wróć do zapytania" %}</a></p>
+  <h1>{% translate "Czy występ się odbył?" %}</h1>
+  <dl>
+    <dt>{% translate "Artysta" %}</dt><dd>{{ case.recipient.artist.name }}</dd>
+    <dt>{% translate "Placówka" %}</dt><dd>{{ inquiry.institution.name }}, {{ inquiry.institution.locality }}</dd>
+    <dt>{% translate "Termin" %}</dt><dd>{{ date|date:"j E Y" }}</dd>
+    <dt>{% translate "Status" %}</dt><dd id="recipient-status">{{ case.recipient.get_status_display }}</dd>
+  </dl>
+
+  <h2>{% translate "Odpowiedzi" %}</h2>
+  <ul id="performance-answers">
+    <li id="answer-institution">{% translate "Placówka" %}:
+      {% if case.answers.institution %}{% if case.answers.institution.performed %}{% translate "występ się odbył" %}{% else %}{% translate "występ się nie odbył" %}{% endif %}{% else %}{% translate "jeszcze nie odpowiedziała" %}{% endif %}</li>
+    <li id="answer-artist">{% translate "Artysta" %}:
+      {% if case.answers.artist %}{% if case.answers.artist.performed %}{% translate "występ się odbył" %}{% else %}{% translate "występ się nie odbył" %}{% endif %}{% else %}{% translate "jeszcze nie odpowiedział" %}{% endif %}</li>
+  </ul>
+
+  {% if case.can_answer %}
+    <p>{% translate "Odpowiedź możesz wysłać tylko raz." %}
+      {% if case.side == "artist" %}{% translate "Odpowiedź artysty jest widoczna dla placówki, ale o statusie decyduje odpowiedź placówki." %}{% endif %}</p>
+    <form method="post" action="{% url 'inquiries:performance' inquiry.pk %}" id="performance-form">
+      {% csrf_token %}
+      <button type="submit" name="answer" value="yes">{% translate "Tak, odbył się" %}</button>
+      <button type="submit" name="answer" value="no">{% translate "Nie odbył się" %}</button>
+    </form>
+  {% elif case.mine %}
+    <p id="performance-done">{% translate "Twoja odpowiedź została zapisana." %}</p>
+  {% endif %}
+{% endblock %}

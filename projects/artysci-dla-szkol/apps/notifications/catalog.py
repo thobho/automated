@@ -88,7 +88,7 @@ _ENTRIES = (
     ),
     Entry(
         Kind.INQUIRY_REMINDER, 6, Recipient.ARTIST, OptOut.NEVER, _t("inquiry_reminder"),
-        _("Zapytanie czeka na odpowiedź"), _("Odpowiedz na zapytanie"),
+        _("Zapytanie czeka na odpowiedź"), _("Odpowiedz na zapytanie"), triggered=True,
     ),
     Entry(
         Kind.OFFER_RECEIVED, 7, Recipient.INSTITUTION, OptOut.NEVER, _t("offer_received"),
@@ -104,7 +104,7 @@ _ENTRIES = (
     ),
     Entry(
         Kind.INQUIRY_EXPIRED, 10, Recipient.BOTH, OptOut.NEVER, _t("inquiry_expired"),
-        _("Zapytanie lub oferta wygasła"), _("Zobacz szczegóły"),
+        _("Zapytanie lub oferta wygasła"), _("Zobacz szczegóły"), triggered=True,
     ),
     Entry(
         Kind.CANCELLED, 11, Recipient.OTHER_PARTY, OptOut.NEVER, _t("cancelled"),
@@ -112,7 +112,7 @@ _ENTRIES = (
     ),
     Entry(
         Kind.PERFORMANCE_CHECK, 12, Recipient.BOTH, OptOut.NEVER, _t("performance_check"),
-        _("Czy występ się odbył?"), _("Potwierdź odpowiedź"),
+        _("Czy występ się odbył?"), _("Potwierdź odpowiedź"), triggered=True,
     ),
     Entry(
         Kind.THREAD_MESSAGE, 13, Recipient.OTHER_PARTY, OptOut.YES, _t("thread_message"),
