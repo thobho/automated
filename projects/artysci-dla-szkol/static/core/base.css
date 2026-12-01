@@ -1,0 +1,74 @@
+/* Reset, typography and layout helpers (US-12.1). Uses tokens.css only. The public artist page
+   does not load this file: it keeps its own themes (T33). */
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-family);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-body);
+  -webkit-font-smoothing: antialiased;
+}
+img, svg, video { max-width: 100%; height: auto; }
+input, button, textarea, select { font: inherit; color: inherit; }
+/* Controls sized by `cols` or long options must never widen the page on a phone. */
+input, textarea, select { max-width: 100%; }
+button { cursor: pointer; }
+a, button, input, select, textarea, label { touch-action: manipulation; }
+a, button { -webkit-tap-highlight-color: transparent; } /* the focus ring and hover state show it */
+[id] { scroll-margin-top: var(--space-5); }
+:where(button, [type="submit"]):disabled { cursor: not-allowed; }
+
+/* Typography */
+h1, h2, h3, h4 {
+  margin: 0 0 var(--space-3);
+  line-height: var(--line-height-tight);
+  font-weight: var(--font-weight-bold);
+  text-wrap: balance;
+}
+h1 { font-size: var(--font-size-2xl); font-weight: var(--font-weight-display); letter-spacing: -.01em; }
+h2 { font-size: var(--font-size-xl); }
+h3 { font-size: var(--font-size-lg); }
+h4 { font-size: var(--font-size-md); }
+p, ul, ol, dl, table, pre, blockquote { margin: 0 0 var(--space-4); }
+p, li, dd { max-width: var(--measure); }
+small, .text-small { font-size: var(--font-size-sm); }
+.text-muted { color: var(--color-ink-muted); }
+.text-display {
+  font-size: var(--font-size-display);
+  font-weight: var(--font-weight-display);
+  line-height: 1.05;
+  letter-spacing: -.02em;
+}
+strong, b { font-weight: var(--font-weight-bold); }
+a { color: var(--color-secondary); text-decoration-thickness: .08em; text-underline-offset: .18em; }
+a:hover { color: var(--color-secondary-hover); text-decoration-thickness: .14em; }
+hr { border: 0; border-top: 1px solid var(--color-border-subtle); margin: var(--space-6) 0; }
+code, kbd { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: .9em; }
+
+/* One focus style for the whole service. */
+:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-ring-offset); }
+
+/* Layout helpers */
+.container { width: 100%; max-width: 72rem; margin-inline: auto; padding-inline: var(--space-4); }
+.container--narrow { max-width: 44rem; }
+.stack > * + * { margin-top: var(--space-4); }
+.stack--lg > * + * { margin-top: var(--space-6); }
+.cluster { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+.grid { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
+.visually-hidden {
+  position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+@media (min-width: 48em) {
+  .container { padding-inline: var(--space-6); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

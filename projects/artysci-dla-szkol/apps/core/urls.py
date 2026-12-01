@@ -10,4 +10,5 @@ urlpatterns = [
     path("readyz", views.readyz, name="readyz"),
     path("robots.txt", views.robots_txt, name="robots"),
     path("media/private/<str:token>", views.private_media, name="private-media"),
+    path("_styleguide/", views.styleguide, name="styleguide"),  # DEBUG only, 404 otherwise
 ]

@@ -7,6 +7,14 @@
   <title>{% block title %}{% translate "Artyści dla szkół" %}{% endblock %}</title>
   {# Strict CSP: HTMX must not eval, run swapped-in scripts or inject its indicator <style>. #}
   <meta name="htmx-config" content='{"allowEval": false, "allowScriptTags": false, "includeIndicatorStyles": false}'>
+  {# Design system (US-12.1): local files only (D11), no inline styles (strict CSP). The public #}
+  {# artist page empties this block: it keeps its own themes. #}
+  {% block styles %}
+  <link rel="preload" href="{% static 'vendor/fonts/atkinson-hyperlegible-next/latin-400-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{% static 'core/tokens.css' %}">
+  <link rel="stylesheet" href="{% static 'core/base.css' %}">
+  <link rel="stylesheet" href="{% static 'core/components.css' %}">
+  {% endblock %}
   {% block head %}{% endblock %}
   {# HTMX is vendored (D11): never load it from a CDN. #}
   <script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>

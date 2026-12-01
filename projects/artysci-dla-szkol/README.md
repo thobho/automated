@@ -1051,6 +1051,41 @@ D6 minimum; contact data is replaced by "[ukryte]", materials need the rights st
   `Referrer-Policy: no-referrer`. Logs show `/podglad/[token]/`; visits are not counted.
 - Daily job `profiles.purge_preview_links` (04:41) deletes links that ended over 30 days ago.
 
+## Wygląd (US-12.1, D143)
+
+One design system for the whole service except the public artist page (it keeps its themes, below).
+`templates/base.html` links three local stylesheets in a `styles` block (`profiles/page.html`
+empties it):
+- `static/core/tokens.css`: the only place with raw values: `--color-*`, the type scale
+  (`--font-size-sm` 16 px, `base` 18, `md` 21, `lg` 24, `xl` 36, `2xl` 48, `display` 60; the
+  three largest shrink on phones with `clamp`), `--space-1…8` (4 px base), radii, shadows, the
+  focus ring (3 px `--color-focus`, offset 2 px) and the `@font-face` rules.
+- `static/core/base.css`: reset, typography (`h1`–`h4`, `.text-display`, `.text-small`,
+  `.text-muted`, 68ch line length), one `:focus-visible` style, layout helpers (`.container`,
+  `.stack`, `.cluster`, `.grid`, `.visually-hidden`).
+- `static/core/components.css`: `.button` (+ `--secondary`, `--text`, `--danger`, `--sm`, `--lg`;
+  states `disabled`, `aria-busy="true"`), `.field` with `__label`, `__hint`, `__error` and
+  `.input` / `.textarea` / `.select` (`aria-invalid="true"` for errors), `.choices` / `.choice`
+  (checkboxes, radios), `.card` (`--muted`, `--raised`), `.alert--info|success|warning|error`,
+  `.badge--*`, `.table` in `.table-wrap`, `.pagination`, `.empty-state`, `.steps` (wizard,
+  `aria-current="step"`), `.breadcrumb`.
+
+**Palette:** white page, notebook-ink text `#1b2430`, sunflower `#f2b233` as the one warm accent
+(main buttons, dark text on it), deep teal `#1f5f63` as the calm secondary (links, secondary
+buttons, current page), plus status colours. **Font:** Atkinson Hyperlegible Next (OFL), WOFF2 in
+`static/vendor/fonts/atkinson-hyperlegible-next/` with `OFL.txt` and `VERSION`: 400 and 700 for
+text, 800 for display, `font-display: swap`, latin and latin-ext subsets (Polish letters).
+
+**Component page:** `/_styleguide/` shows every component and state and the contrast table; it
+answers only when `DEBUG` is on (404 in prod and on pirx). Open it after `make web` at
+`http://127.0.0.1:18001/_styleguide/`.
+
+**Rules:** other stylesheets use `var(--…)` only, never a raw colour (`test_design.py` fails on
+a hex or `rgb()` value and on an undefined token). Every text/background pair a component draws is
+listed in `PAIRS` in `apps/core/design.py` and must reach 4.5:1 (3:1 for borders and the focus
+ring); a new colour combination means a new row there. Browser check: `tests/e2e/test_styleguide.py`
+(axe, 360 and 1440 px screenshots `styleguide-360.png`, `styleguide-1440.png` in the CI artefact).
+
 ## Page themes (US-3.2)
 
 Four themes, a closed list (`Theme` in `apps/profiles/themes.py`; slugs equal the `theme` enum of
