@@ -109,7 +109,7 @@
         <div class="field">
           <label class="field__label" for="sg-children">Liczba dzieci</label>
           <p class="field__hint" id="sg-children-hint">Wpisz przybliżoną liczbę, np. 60.</p>
-          <input class="input" id="sg-children" name="children" type="number" inputmode="numeric" aria-describedby="sg-children-hint">
+          <input class="input" id="sg-children" name="children" type="number" inputmode="numeric" autocomplete="off" aria-describedby="sg-children-hint">
         </div>
         <div class="field">
           <label class="field__label" for="sg-email">E-mail kontaktowy</label>
@@ -118,13 +118,13 @@
         </div>
         <div class="field">
           <label class="field__label" for="sg-city">Miejscowość</label>
-          <input class="input" id="sg-city" name="city" type="text" value="Wrocław" disabled>
+          <input class="input" id="sg-city" name="city" type="text" autocomplete="address-level2" value="Wrocław" disabled>
         </div>
       </div>
       <div>
         <div class="field">
           <label class="field__label" for="sg-region">Województwo</label>
-          <select class="select" id="sg-region" name="region">
+          <select class="select" id="sg-region" name="region" autocomplete="address-level1">
             <option>dolnośląskie</option>
             <option>wielkopolskie</option>
             <option>mazowieckie</option>
@@ -142,7 +142,7 @@
         <div class="field">
           <label class="field__label" for="sg-notes">Uwagi <span class="field__optional">(opcjonalnie)</span></label>
           <p class="field__hint" id="sg-notes-hint">Np. sala gimnastyczna na parterze, dzwonek o 10:45.</p>
-          <textarea class="textarea" id="sg-notes" name="notes" aria-describedby="sg-notes-hint"></textarea>
+          <textarea class="textarea" id="sg-notes" name="notes" autocomplete="off" aria-describedby="sg-notes-hint"></textarea>
         </div>
       </div>
     </div>

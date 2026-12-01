@@ -18,6 +18,9 @@ input, button, textarea, select { font: inherit; color: inherit; }
 /* Controls sized by `cols` or long options must never widen the page on a phone. */
 input, textarea, select { max-width: 100%; }
 button { cursor: pointer; }
+a, button, input, select, textarea, label { touch-action: manipulation; }
+a, button { -webkit-tap-highlight-color: transparent; } /* the focus ring and hover state show it */
+[id] { scroll-margin-top: var(--space-5); }
 :where(button, [type="submit"]):disabled { cursor: not-allowed; }
 
 /* Typography */
