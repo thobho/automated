@@ -183,6 +183,7 @@ def test_seed_creates_one_accepted_inquiry_with_an_offer_for_two_days_ago(capsys
 
 
 def test_seed_is_idempotent_for_the_accepted_inquiry(capsys):
+    outbox_before = OutboxEmail.objects.count()
     run_seed(capsys)
     inquiry = accepted_inquiry()
     recipient = inquiry.recipients.get()
@@ -193,6 +194,7 @@ def test_seed_is_idempotent_for_the_accepted_inquiry(capsys):
     assert accepted_inquiry().pk == inquiry.pk
     assert inquiry.recipients.get().pk == recipient.pk
     assert RecipientOffer.objects.get(recipient=recipient).pk == offer.pk
+    assert OutboxEmail.objects.count() == outbox_before
     assert "0 inquiries" in output
 
 
@@ -212,6 +214,7 @@ def test_seed_backfills_answers_and_read_marks_on_an_already_seeded_database(cap
     RecipientOffer.objects.all().delete()
     RecipientDecline.objects.all().delete()
     InquiryRecipient.objects.update(status=RecipientStatus.NEW, read_at=None)
+    Inquiry.objects.filter(status=InquiryStatus.ACCEPTED).update(status=InquiryStatus.NEW)
 
     output = run_seed(capsys)
 
