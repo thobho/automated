@@ -1,10 +1,12 @@
+from django.conf import settings
 from django.core.exceptions import SuspiciousOperation
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse
+from django.shortcuts import render
 from django.views.decorators.cache import cache_control, never_cache
 from django.views.decorators.http import require_GET
 from django.views.generic import TemplateView
 
-from . import media, services
+from . import design, media, services
 
 
 def _json(result: dict[str, str]) -> JsonResponse:
@@ -48,3 +50,13 @@ def private_media(request, token: str):
 
 class HomeView(TemplateView):
     template_name = "core/home.html"
+
+
+@never_cache
+@require_GET
+def styleguide(request):
+    """`/_styleguide/` (US-12.1): every component and state of the design system, with the
+    contrast of the colour pairs. Development only: 404 whenever DEBUG is off."""
+    if not settings.DEBUG:
+        raise Http404
+    return render(request, "core/styleguide.html", {"contrast": design.contrast_report()})

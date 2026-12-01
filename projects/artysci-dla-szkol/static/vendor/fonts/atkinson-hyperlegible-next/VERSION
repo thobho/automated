@@ -1,0 +1,6 @@
+Atkinson Hyperlegible Next, Fontsource package 5.3.0 (SIL Open Font License 1.1, see OFL.txt)
+Weights: 400 and 700 (text), 800 (display); normal style only; subsets latin and latin-ext
+(latin-ext carries ą ć ę ł ń ś ź ż; the browser loads it only when such a letter is on the page).
+Source: https://cdn.jsdelivr.net/fontsource/fonts/atkinson-hyperlegible-next@5.3.0/<subset>-<weight>-normal.woff2
+Licence: https://raw.githubusercontent.com/google/fonts/main/ofl/atkinsonhyperlegiblenext/OFL.txt
+Update: download the same six files for the new version over these and change this note.

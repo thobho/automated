@@ -873,12 +873,61 @@ SEED_INQUIRIES = (
         # US-5.4 demo: one recipient answers with an offer, the next declines, the last stays new.
         "answers": ("offer", "decline"),
     },
+    {
+        # US-5.7 demo: an accepted inquiry whose performance date has passed, so the
+        # "Czy występ się odbył?" page can be shown.
+        "member": 1,
+        "artists": (1,),
+        "status": InquiryStatus.ACCEPTED,
+        "date_kind": DateKind.SPECIFIC,
+        "days_ahead": -2,
+        "children_count": 32,
+        "age_group": "grades_4_6",
+        "classes": "klasy 5",
+        "approx_hour": time(9, 0),
+        "budget_pln": 900,
+        "notes": "Występ w sali gimnastycznej; prosimy o przybycie pół godziny wcześniej.",
+        "sent_days_ago": 20,
+        "accepted": True,
+    },
 )
 
 #: The seeded offer's short Polish sentences, without names of people.
 SEED_OFFER_PRICE = Decimal("1500.00")
 SEED_OFFER_INCLUDES = "Warsztat dla klasy oraz krótka rozmowa z uczniami."
 SEED_OFFER_CONDITIONS = "Dojazd po stronie artysty; sala z projektorem i tablicą."
+
+#: The accepted offer of the US-5.7 demo (a performance two days ago).
+SEED_ACCEPTED_PRICE = Decimal("900.00")
+SEED_ACCEPTED_INCLUDES = "Występ dla uczniów oraz krótkie spotkanie po nim."
+SEED_ACCEPTED_CONDITIONS = "Dojazd po stronie artysty; scenę i nagłośnienie zapewnia szkoła."
+
+
+def _seed_accepted_offer(inquiry: Inquiry, recipients: list[InquiryRecipient]) -> None:
+    """Write the accepted demo offer straight to the tables (US-5.7): a second run finds the
+    offer and changes nothing. Deliberately not `send_offer` / `accept_offer`: seeding queues
+    no e-mail and records no analytics event. No performance answer is written."""
+    if not recipients:
+        return
+    recipient = recipients[0]
+    _, created = RecipientOffer.objects.get_or_create(
+        recipient=recipient,
+        defaults={
+            "price_pln": SEED_ACCEPTED_PRICE,
+            "billing_form": BillingForm.BILL,
+            "includes": SEED_ACCEPTED_INCLUDES,
+            "conditions": SEED_ACCEPTED_CONDITIONS,
+            "proposed_date": today() - timedelta(days=2),
+            "valid_until": today() - timedelta(days=6),
+            "created_at": timezone.now(),
+        },
+    )
+    if created or recipient.status != RecipientStatus.ACCEPTED:
+        recipient.status = RecipientStatus.ACCEPTED
+        recipient.save(update_fields=["status"])
+    if inquiry.status != InquiryStatus.ACCEPTED:
+        inquiry.status = InquiryStatus.ACCEPTED
+        inquiry.save(update_fields=["status"])
 
 
 def _seed_member(number: int) -> InstitutionMember | None:
@@ -952,13 +1001,15 @@ def _seed_answers(inquiry: Inquiry, recipients: list[InquiryRecipient], answers)
 
 
 def seed_inquiries() -> int:
-    """Three synthetic inquiries from seeded institution members to seeded published artists
+    """Four synthetic inquiries from seeded institution members to seeded published artists
     (idempotent; run after `seed_users`, `seed_artists` and `seed_members`). Returns how many
     were created. One recipient of the three-artist inquiry has a demo offer, the next a decline
-    and the last stays unread `new` (US-5.4); the single-artist one is marked read. It writes the
-    rows directly: no send service and no notification is called, so the seed queues no e-mail
-    and records no analytics event. An already seeded inquiry (an older database) gets the
-    answers and read marks added, so `make seed` still shows the demo."""
+    and the last stays unread `new` (US-5.4); the single-artist one is marked read. The fourth
+    inquiry is `accepted` with one accepted recipient and an offer for a performance two days
+    ago, for the "Czy występ się odbył?" page (US-5.7). It writes the rows directly: no send
+    service and no notification is called, so the seed queues no e-mail and records no analytics
+    event. An already seeded inquiry (an older database) gets the answers and read marks added,
+    so `make seed` still shows the demo."""
     created = 0
     now = timezone.now()
     start = today()
@@ -989,7 +1040,11 @@ def seed_inquiries() -> int:
                 classes=spec["classes"],
                 budget_pln=spec.get("budget_pln"),
                 notes=spec["notes"],
-                sent_at=None if spec["status"] == InquiryStatus.DRAFT else now,
+                sent_at=(
+                    None
+                    if spec["status"] == InquiryStatus.DRAFT
+                    else now - timedelta(days=spec.get("sent_days_ago", 0))
+                ),
             )
             recipients = InquiryRecipient.objects.bulk_create(
                 [InquiryRecipient(inquiry=inquiry, artist=artist) for artist in artists]
@@ -1001,5 +1056,7 @@ def seed_inquiries() -> int:
             InquiryRecipient.objects.filter(
                 pk__in=[recipient.pk for recipient in recipients], read_at__isnull=True
             ).update(read_at=now)
+        if spec.get("accepted"):
+            _seed_accepted_offer(inquiry, recipients)
         _seed_answers(inquiry, recipients, spec.get("answers", ()))
     return created
