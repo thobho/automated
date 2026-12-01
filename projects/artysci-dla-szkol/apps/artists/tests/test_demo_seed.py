@@ -11,6 +11,8 @@ from django.urls import reverse
 from apps.artists import demo, services
 from apps.artists.models import (
     Artist,
+    ArtistAudience,
+    ArtistType,
     ArtistVoivodeship,
     Material,
     MaterialKind,
@@ -82,7 +84,9 @@ def test_seed_publishes_sixteen_demo_artists_with_pages_offers_and_images(client
 def test_demo_artists_are_varied():
     call_command("seed")
     artists = demo_artists()
-    assert len({artist.artist_type for artist in artists}) >= 5
+    types = {artist.artist_type for artist in artists}
+    assert {ArtistType.THEATRE, ArtistType.MUSIC, ArtistType.WORKSHOPS} <= types
+    assert len(types) >= 5
     assert (
         len(
             set(
@@ -92,6 +96,14 @@ def test_demo_artists_are_varied():
             )
         )
         >= 10
+    )
+    assert (
+        len(
+            set(
+                ArtistAudience.objects.filter(artist__in=artists).values_list("audience", flat=True)
+            )
+        )
+        >= 5
     )
     for artist in artists:
         assert artist.audiences.exists()

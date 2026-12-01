@@ -240,7 +240,7 @@ DEMO_ARTISTS: tuple[DemoArtist, ...] = (
         about=(
             "Prowadzimy warsztaty ceramiki, w których każdy uczestnik wykonuje własne naczynie. "
             "Pracujemy metodą wałeczków i formowania w dłoniach, bez koła i bez specjalistycznej "
-            "pracowni.\n\nMówimy też o tym, skąd bierze się glina i jak dbac o zasoby, których "
+            "pracowni.\n\nMówimy też o tym, skąd bierze się glina i jak dbać o zasoby, których "
             "używamy."
         ),
         for_schools=(
