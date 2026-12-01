@@ -3,6 +3,9 @@
 
 {% block title %}{{ content.hero.name }} – {% translate "Artyści dla szkół" %}{% endblock %}
 
+{# The artist page keeps its own themes (T33, D142): no service design system here. #}
+{% block styles %}{% endblock %}
+
 {% block head %}
   {% if noindex %}
     <meta name="robots" content="noindex, nofollow">
