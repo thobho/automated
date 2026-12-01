@@ -696,7 +696,7 @@ Po zatwierdzeniu E10 kończymy krok 3: mamy 11 epików funkcjonalnych (E1–E11)
 
 ---
 
-## E12 Wygląd i pierwsze wrażenie (D141, przed resztą M2)
+## E12 Wygląd i pierwsze wrażenie (D142, przed resztą M2)
 
 Cel: serwis, który można pokazać dyrektorowi szkoły i artyście bez tłumaczenia, że „to jeszcze wersja robocza”. Każdy ekran korzysta z jednego systemu wyglądu, a zmiany wyglądu są oceniane na zrzutach ekranu.
 
@@ -714,7 +714,7 @@ Cel: serwis, który można pokazać dyrektorowi szkoły i artyście bez tłumacz
 
 **US-12.7 Dane pokazowe.** Kilkunastu realistycznych syntetycznych artystów w różnych województwach i rodzajach, z opublikowanymi stronami i obrazami poglądowymi bez osób (np. generowane lokalnie abstrakcyjne plakaty), tak aby katalog i strona główna nie wyglądały na puste. Tylko dane `example.invalid`, nigdy w produkcji.
 
-**US-12.8 Bramka wizualna.** Zrzuty ekranu kluczowych stron (strona główna, katalog, logowanie, krok kreatora, formularz zapytania, skrzynka) w 360 i 1440 px przy każdym PR, który zmienia szablony lub style, jako artefakt CI; recenzent ocenia je według `web-design-guidelines` i D141.
+**US-12.8 Bramka wizualna.** Zrzuty ekranu kluczowych stron (strona główna, katalog, logowanie, krok kreatora, formularz zapytania, skrzynka) w 360 i 1440 px przy każdym PR, który zmienia szablony lub style, jako artefakt CI; recenzent ocenia je według `web-design-guidelines` i D142.
 
 ## E0 Fundament (wersja EC2, część chmurowa zawieszona przez D91)
 

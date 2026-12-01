@@ -705,6 +705,19 @@ def accept_offer(user, inquiry_id: int, recipient_id: int) -> InquiryRecipient |
     return chosen
 
 
+def performance_date(recipient: InquiryRecipient) -> date | None:
+    """The day of the performance (US-5.7): the proposed date of the recipient's offer when set,
+    otherwise the inquiry's last date (`date_to` for a range, `date_from` for a specific date).
+    None for a flexible inquiry without a proposed date: nobody is asked then (D-log US-5.7)."""
+    offer = getattr(recipient, "offer_answer", None)
+    if offer is not None and offer.proposed_date is not None:
+        return offer.proposed_date
+    inquiry = recipient.inquiry
+    if inquiry.date_kind == DateKind.FLEXIBLE:
+        return None
+    return inquiry.date_to or inquiry.date_from
+
+
 def _received_url(inquiry: Inquiry) -> str:
     return f"{settings.SITE_URL}{reverse('inquiries:received', args=[inquiry.pk])}"
 
@@ -769,7 +782,7 @@ def accepted_contact(user, inquiry_id: int) -> dict[str, str] | None:
     """The institution contact for the artist's own accepted row (D9), else None: another artist,
     a rejected or not yet accepted row never gets it."""
     row = _received_row(user, inquiry_id)
-    if row is None or row.status != RecipientStatus.ACCEPTED:
+    if row is None or not row.is_chosen:
         return None
     return institution_contact(row.inquiry)
 

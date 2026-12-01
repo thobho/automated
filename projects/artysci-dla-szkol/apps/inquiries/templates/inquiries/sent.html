@@ -7,11 +7,13 @@
 {% block content %}
   <h1>{% translate "Zapytanie wysłane" %}</h1>
   {% if inquiry.status == "accepted" %}
-    {% for r in answers %}{% if r.status == "accepted" %}
+    {% for r in answers %}{% if r.is_chosen %}
       <section class="accepted-card" id="accepted" aria-labelledby="accepted-heading">
         <h2 id="accepted-heading">{% translate "Zaakceptowana oferta" %}</h2>
         <p>{% blocktranslate with name=r.artist.name %}Wybrany artysta: {{ name }}.{% endblocktranslate %}
           <a href="mailto:{{ r.artist.user.email }}">{{ r.artist.user.email }}</a></p>
+        <p id="chosen-status">{% translate "Status" %}: {{ r.get_status_display }}</p>
+        {% if performance_link %}<p><a href="{% url 'inquiries:performance' inquiry.pk %}" id="performance-link">{% translate "Czy występ się odbył?" %}</a></p>{% endif %}
         <p id="reservation-note">{% translate "To wstępna rezerwacja. Umowę, fakturę lub rachunek i płatność ustalacie z artystą poza serwisem." %}</p>
       </section>
     {% endif %}{% endfor %}

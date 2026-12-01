@@ -61,8 +61,8 @@
 - US-11.7: Error catalog turned into rules and regression cases (depends: US-11.3a)
 - US-3.8: Page quality standard enforced before publication is offered (depends: US-11.3b)
 
-## M1b Look and first impression (pirx, D141: before the rest of M2)
-- US-12.1: Design system: tokens, type scale with a local font, components, dev-only component page, WCAG AA contrast test (D141, D11)
+## M1b Look and first impression (pirx, D142: before the rest of M2)
+- US-12.1: Design system: tokens, type scale with a local font, components, dev-only component page, WCAG AA contrast test (D142, D11)
 - US-12.2: Site shell: header with wordmark and menu, mobile menu, skip link, footer, messages (depends: US-12.1)
 - US-12.3: Home page for schools and artists (depends: US-12.2)
 - US-12.4: Public pages in the new look: catalog, login and code, registration, legal pages, 403/404 (depends: US-12.2)
