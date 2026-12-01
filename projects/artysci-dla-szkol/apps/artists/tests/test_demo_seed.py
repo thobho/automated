@@ -20,6 +20,7 @@ from apps.artists.models import (
 )
 from apps.catalog.models import ArtistEntry, CatalogEntry
 from apps.core import media
+from apps.notifications.models import OutboxEmail
 from apps.profiles.models import PageVersion, PublishedPage
 from apps.trust.models import ArtistStatement
 
@@ -132,6 +133,11 @@ def test_seed_refuses_when_demo_data_is_off_like_production(settings):
     assert Artist.objects.count() == 0
     assert Material.objects.count() == 0
     assert Offer.objects.count() == 0
+
+
+def test_seed_publishes_without_queueing_an_e_mail():
+    call_command("seed")
+    assert not OutboxEmail.objects.filter(kind="profile_published").exists()
 
 
 def test_each_demo_artist_has_a_person_free_poster():
