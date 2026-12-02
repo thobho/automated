@@ -25,7 +25,8 @@ from other `projects/` folders. Product overview and quick start: [README.md](RE
   App templates live in `apps/<name>/templates/<name>/`.
 - `static/core/` — the design system (D143): `tokens.css` (only place for raw colours, type,
   spacing), `base.css`, `components.css`, `shell.css` (header, menu, footer on every page, D144);
-  every component and state at `/_styleguide/` (DEBUG).
+  `pages.css` (page layouts: `.page`, `.auth`, `.prose`, `.notfound`), every component and state at
+  `/_styleguide/` (DEBUG).
   New UI uses these classes and `var(--…)` tokens; a new colour pair goes into `apps/core/design.py`.
 - `static/vendor/` — vendored front-end libraries and fonts with a `VERSION` note. No CDNs (D11).
 - `locale/` — gettext catalogs.
