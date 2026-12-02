@@ -7,7 +7,7 @@
   {% endif %}
   <div class="catalog-card__body">
     <h2 class="catalog-card__name"><a href="{% url 'profiles:public' card.slug %}">{{ card.name }}</a></h2>
-    {% if card.verified %}<p class="catalog-card__badge">{% translate "zweryfikowany" %}</p>{% endif %}
+    {% if card.verified %}<p class="catalog-card__badge"><span class="badge badge--success">{% translate "zweryfikowany" %}</span></p>{% endif %}
     {% if card.type_label %}<p class="catalog-card__type">{{ card.type_label }}</p>{% endif %}
     {% if card.regions %}<p class="catalog-card__regions">{{ card.regions|join:", " }}</p>{% endif %}
     {% if card.age_groups %}<p class="catalog-card__ages">{{ card.age_groups|join:", " }}</p>{% endif %}

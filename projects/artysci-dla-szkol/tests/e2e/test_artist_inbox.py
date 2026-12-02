@@ -53,7 +53,7 @@ def data(django_db_blocker):
 def test_unread_mark_disappears_after_opening(browser, base_url, data, shot_dir):
     page = browser.new_context(viewport={"width": 360, "height": 740}).new_page()
     page.goto(f"{base_url}/logowanie/link/?t={data['token']}&next=/panel/zapytania/")
-    page.get_by_role("button").first.click()
+    page.locator("main").get_by_role("button").first.click()
     page.wait_for_load_state()
 
     assert page.url.endswith("/panel/zapytania/")

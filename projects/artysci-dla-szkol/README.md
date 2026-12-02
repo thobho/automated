@@ -1095,8 +1095,8 @@ D6 minimum; contact data is replaced by "[ukryte]", materials need the rights st
 ## Wygląd (US-12.1, D143)
 
 One design system for the whole service except the public artist page (it keeps its themes, below).
-`templates/base.html` links three local stylesheets in a `styles` block (`profiles/page.html`
-empties it):
+`templates/base.html` links `tokens.css` and the site shell `shell.css` on every page, and
+`base.css` and `components.css` in a `styles` block (`profiles/page.html` empties it):
 - `static/core/tokens.css`: the only place with raw values: `--color-*`, the type scale
   (`--font-size-sm` 16 px, `base` 18, `md` 21, `lg` 24, `xl` 36, `2xl` 48, `display` 60; the
   three largest shrink on phones with `clamp`), `--space-1…8` (4 px base), radii, shadows, the
@@ -1126,6 +1126,39 @@ a hex or `rgb()` value and on an undefined token). Every text/background pair a 
 listed in `PAIRS` in `apps/core/design.py` and must reach 4.5:1 (3:1 for borders and the focus
 ring); a new colour combination means a new row there. Browser check: `tests/e2e/test_styleguide.py`
 (axe, 360 and 1440 px screenshots `styleguide-360.png`, `styleguide-1440.png` in the CI artefact).
+
+## Site shell (US-12.2, D144)
+
+Every page, the public artist page included, gets the same header, menu and footer from
+`templates/base.html`, styled by `static/core/shell.css` (loaded with `tokens.css` outside the
+`styles` block):
+- Skip link „Przejdź do treści” first in the tab order (to `#main`; the artist page points it at
+  `#artist-page`).
+- Wordmark „Artyści dla szkół” (text and CSS only) linking home; menu Katalog, Dla szkół,
+  Dla artystów (anchors `/#dla-szkol`, `/#dla-artystow` of the home page), Zaloguj; logged in:
+  Zapytania with the unread count (artists), Ustawienia konta, Wyloguj (POST). The current page
+  has `aria-current="page"` (`apps/core/context.py`).
+- Below 768 px a „Menu” button (`aria-expanded`) opens the menu; `static/core/menu.js` (no
+  inline script). Without JavaScript the menu is simply always shown.
+- Footer: one sentence about the service, the legal documents and `CONTACT_EMAIL` (env, plain
+  text; empty hides the line).
+- Django messages render as the alert component with a visible title.
+
+Browser check: `tests/e2e/test_site_shell.py` (360 and 1440 px, menu toggle, no sideways
+overflow, keyboard focus, axe on the home page, catalog and login, logged-in artist with unread
+inquiries; screenshots `shell-*.png` in the CI artefact).
+
+## Public pages in the new look (US-12.4)
+
+Templates and CSS only; the views did not change. `static/core/pages.css` holds the page layouts:
+`.page` (content column), `.auth` + `.auth__card` (login, code entry, registration and "check your
+mailbox" as one centred card; fields use `.field`, `.field__error` with `aria-describedby`),
+`.prose` (legal texts, 44 rem column), `.notfound` (`templates/403.html`, new `templates/404.html`).
+The 404 page has no CSRF token on purpose: every 404 must look the same. The catalog
+(`static/catalog/catalog.css`) uses a `<details>` filter panel (open without JavaScript;
+`static/catalog/filters.js` folds it on a phone after a search), design-system buttons, fields and
+pagination, and the `empty-state` component with the path to notices. Browser check:
+`tests/e2e/test_public_pages.py` (360 and 1440 px: no overflow, axe, screenshots `public-*.png`).
 
 ## Page themes (US-3.2)
 

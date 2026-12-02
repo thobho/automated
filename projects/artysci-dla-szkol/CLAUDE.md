@@ -24,7 +24,9 @@ from other `projects/` folders. Product overview and quick start: [README.md](RE
 - `templates/base.html` — base layout (Polish, vendored HTMX, CSRF header for HTMX).
   App templates live in `apps/<name>/templates/<name>/`.
 - `static/core/` — the design system (D143): `tokens.css` (only place for raw colours, type,
-  spacing), `base.css`, `components.css`; every component and state at `/_styleguide/` (DEBUG).
+  spacing), `base.css`, `components.css`, `shell.css` (header, menu, footer on every page, D144);
+  `pages.css` (page layouts: `.page`, `.auth`, `.prose`, `.notfound`), every component and state at
+  `/_styleguide/` (DEBUG).
   New UI uses these classes and `var(--…)` tokens; a new colour pair goes into `apps/core/design.py`.
 - `static/vendor/` — vendored front-end libraries and fonts with a `VERSION` note. No CDNs (D11).
 - `locale/` — gettext catalogs.
@@ -90,4 +92,5 @@ yourself; do not rely on automatic skill loading, which is unreliable in a subfo
 
 ## Lessons from reviews
 - Account flows that take an e-mail address (change e-mail, register, reset) must leave the same state and show the same UI whether the address is free or taken: no early return that skips creating or closing the `EmailChangeRequest`. Add a test that compares both cases (PR #116).
+- CSS that also loads on the public artist page (`tokens.css`, `shell.css`): no font-relative `ch` widths. Its reduced-motion rule gives every element a 0.01 ms transition, so a value that changes when the web font loads becomes a running animation and fails the reduced-motion browser test (T71).
 - Every user-visible task ships a Playwright test in `tests/e2e/` that seeds its own data (artist fixture like `artist_session` in `tests/e2e/test_artist_page.py`: `django_db_blocker` + `force_login`, cleanup afterwards). Never `pytest.skip` when a session or option is missing, so CI always runs it (PRs #154, #145).

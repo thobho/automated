@@ -1,18 +1,21 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n static %}
 
 {% block title %}{% translate "Potwierdź akceptację oferty" %} – {% translate "Artyści dla szkół" %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'inquiries/inquiries.css' %}">{% endblock %}
 
 {% block content %}
-  <p><a href="{% url 'inquiries:sent' inquiry.pk %}">{% translate "← Wróć do ofert" %}</a></p>
+<div class="page page--narrow">
+  <a class="back-link" href="{% url 'inquiries:sent' inquiry.pk %}">{% translate "← Wróć do ofert" %}</a>
   <h1>{% translate "Potwierdź akceptację oferty" %}</h1>
-  <p>{% blocktranslate with name=row.artist.name %}Akceptujesz ofertę artysty: {{ name }}.{% endblocktranslate %}</p>
+  <p class="page__lead">{% blocktranslate with name=row.artist.name %}Akceptujesz ofertę artysty: {{ name }}.{% endblocktranslate %}</p>
   {% include "inquiries/_answer.html" with offer=offer decline=None %}
-  <p id="reservation-note"><strong>{% translate "To wstępna rezerwacja." %}</strong> {% translate "Umowę, fakturę lub rachunek i płatność ustalacie z artystą poza serwisem." %}</p>
+  <p class="alert alert--warning" id="reservation-note"><strong>{% translate "To wstępna rezerwacja." %}</strong> {% translate "Umowę, fakturę lub rachunek i płatność ustalacie z artystą poza serwisem." %}</p>
   <p>{% translate "Po akceptacji pozostali artyści, którzy jeszcze nie odmówili, dowiedzą się, że placówka wybrała kogoś innego. Wy i artysta dostaniecie e-mail z danymi kontaktowymi drugiej strony." %}</p>
-  <form method="post" action="{% url 'inquiries:accept' inquiry.pk row.pk %}">
+  <form method="post" action="{% url 'inquiries:accept' inquiry.pk row.pk %}" class="form-actions">
     {% csrf_token %}
-    <button type="submit">{% translate "Potwierdzam akceptację" %}</button>
+    <button class="button button--lg" type="submit">{% translate "Potwierdzam akceptację" %}</button>
     <a href="{% url 'inquiries:sent' inquiry.pk %}">{% translate "Anuluj" %}</a>
   </form>
+</div>
 {% endblock %}
