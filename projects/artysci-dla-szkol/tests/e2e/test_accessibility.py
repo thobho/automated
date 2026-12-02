@@ -187,7 +187,7 @@ def test_theme_switch_works_with_the_keyboard_alone(browser, base_url, seeded, s
     context, page = _open(browser, base_url, seeded, "burgundy_light")
     root = page.locator(".artist-root")
     assert root.get_attribute("data-theme") == "burgundy_light"
-    for _ in range(6):
+    for _ in range(15):  # past the skip link and the site header (US-12.2)
         page.keyboard.press("Tab")
         if page.evaluate("document.activeElement.name") == "theme":
             break
@@ -269,8 +269,12 @@ def test_modified_click_on_a_photo_is_left_to_the_browser(browser, base_url, see
 def test_reduced_motion_turns_smooth_scrolling_and_transitions_off(browser, base_url, seeded):
     context, page = _open(browser, base_url, seeded, "burgundy_light", reduced_motion="reduce")
     assert page.evaluate("getComputedStyle(document.documentElement).scrollBehavior") == "auto"
-    running = page.evaluate("document.getAnimations().length")
-    assert running == 0
+    running = page.evaluate(
+        "document.getAnimations().map(a => [a.constructor.name,"
+        " a.animationName || a.transitionProperty,"
+        " a.effect && a.effect.target && a.effect.target.outerHTML.slice(0, 120)])"
+    )
+    assert running == []
     context.close()
     context, page = _open(
         browser, base_url, seeded, "burgundy_light", reduced_motion="no-preference"

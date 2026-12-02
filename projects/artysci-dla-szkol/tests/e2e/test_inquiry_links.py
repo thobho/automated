@@ -97,7 +97,7 @@ def test_offer_link_opens_the_form_with_the_offer_and_keeps_it_after_login(
     page.wait_for_load_state()
     assert "/logowanie/" in page.url
     page.goto(f"{base_url}/logowanie/link/?t={data['token']}&next={form_path}")
-    page.get_by_role("button").first.click()
+    page.locator("main").get_by_role("button").first.click()
     page.wait_for_load_state()
     assert page.url.endswith(form_path)
     assert page.get_by_label(OFFER_LABEL).input_value() == data["offer_id"]

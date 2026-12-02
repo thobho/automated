@@ -76,7 +76,7 @@ def test_anonymous_form_survives_login(browser, base_url, data, shot_dir):
 
     # Follow the login link (token minted in the database, same browser).
     page.goto(f"{base_url}/logowanie/link/?t={data['token']}&next={form_path}")
-    page.get_by_role("button").first.click()
+    page.locator("main").get_by_role("button").first.click()
     page.wait_for_load_state()
     assert page.url.endswith(form_path)
     assert page.get_by_label("Liczba dzieci").input_value() == "27"
@@ -144,7 +144,7 @@ def test_unconfirmed_member_draft_opens_in_another_browser(
     # The e-mailed link opened on a phone: a fresh browser with no session.
     phone = browser.new_context(viewport={"width": 360, "height": 740}).new_page()
     phone.goto(f"{base_url}/logowanie/link/?t={unconfirmed['token']}&next={draft_path}")
-    phone.get_by_role("button").first.click()
+    phone.locator("main").get_by_role("button").first.click()
     phone.wait_for_load_state()
     assert phone.url.endswith(draft_path)
     body = phone.locator("main").inner_text()

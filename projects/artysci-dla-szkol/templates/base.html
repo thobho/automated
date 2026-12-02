@@ -29,7 +29,7 @@
   {% block skip_link %}<a class="skip-link" href="#main">{% translate "Przejdź do treści" %}</a>{% endblock %}
   <header class="site-header">
     <div class="site-header__bar">
-      <a class="wordmark" href="{% url 'core:home' %}"{% if nav_current == "home" %} aria-current="page"{% endif %}>{% translate "Artyści dla szkół" %}</a>
+      <a class="wordmark" translate="no" href="{% url 'core:home' %}"{% if nav_current == "home" %} aria-current="page"{% endif %}>{% translate "Artyści dla szkół" %}</a>
       <button type="button" class="site-header__toggle" data-menu-toggle aria-expanded="false" aria-controls="site-menu">
         {% translate "Menu" %}{% if inbox_unread %}<span class="site-header__toggle-count" aria-hidden="true">{{ inbox_unread }}</span>{% endif %}
       </button>
