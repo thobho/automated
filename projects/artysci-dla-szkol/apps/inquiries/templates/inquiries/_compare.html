@@ -1,4 +1,5 @@
 {% load i18n static %}{% comment %}Offers side by side (US-5.5): one column per offer, one row per fact. Expects `offers` (recipients with offer_answer), `inquiry`, `decidable`.{% endcomment %}
+<div class="compare-wrap">
 <table class="compare" id="compare">
   <caption>{% blocktranslate count n=offers|length %}Oferta artysty{% plural %}Porównanie ofert ({{ n }}){% endblocktranslate %}</caption>
   <thead>
@@ -7,13 +8,13 @@
       {% for r in offers %}
         <th scope="col" class="{% if r.status == 'accepted' %}is-accepted{% endif %}">
           <a href="{% url 'profiles:public' r.artist.slug %}">{{ r.artist.name }}</a>
-          {% if r.status == "accepted" %}<br><strong>{% translate "Zaakceptowana" %}</strong>{% elif r.status == "rejected" %}<br>{% translate "Odrzucona" %}{% endif %}
+          {% if r.status == "accepted" %}<br><span class="badge badge--success">{% translate "Zaakceptowana" %}</span>{% elif r.status == "rejected" %}<br><span class="badge badge--danger">{% translate "Odrzucona" %}</span>{% endif %}
         </th>
       {% endfor %}
     </tr>
   </thead>
   <tbody>
-    <tr><th scope="row">{% translate "Cena brutto" %}</th>{% for r in offers %}<td data-label="{{ r.artist.name }}">{{ r.offer_answer.price_pln|floatformat:2 }} zł</td>{% endfor %}</tr>
+    <tr><th scope="row">{% translate "Cena brutto" %}</th>{% for r in offers %}<td data-label="{{ r.artist.name }}"><strong>{{ r.offer_answer.price_pln|floatformat:2 }} zł</strong></td>{% endfor %}</tr>
     <tr><th scope="row">{% translate "Forma rozliczenia" %}</th>{% for r in offers %}<td data-label="{{ r.artist.name }}">{{ r.offer_answer.get_billing_form_display }}</td>{% endfor %}</tr>
     <tr><th scope="row">{% translate "Co obejmuje cena" %}</th>{% for r in offers %}<td data-label="{{ r.artist.name }}">{{ r.offer_answer.includes|linebreaksbr }}</td>{% endfor %}</tr>
     <tr><th scope="row">{% translate "Warunki" %}</th>{% for r in offers %}<td data-label="{{ r.artist.name }}">{{ r.offer_answer.conditions|linebreaksbr|default:"–" }}</td>{% endfor %}</tr>
@@ -28,7 +29,7 @@
               <a href="{% url 'inquiries:accept' inquiry.pk r.pk %}" class="button accept-link">{% blocktranslate with name=r.artist.name %}Akceptuj ofertę: {{ name }}{% endblocktranslate %}</a>
               <form method="post" action="{% url 'inquiries:reject' inquiry.pk r.pk %}">
                 {% csrf_token %}
-                <button type="submit">{% blocktranslate with name=r.artist.name %}Odrzuć ofertę: {{ name }}{% endblocktranslate %}</button>
+                <button class="button button--secondary" type="submit">{% blocktranslate with name=r.artist.name %}Odrzuć ofertę: {{ name }}{% endblocktranslate %}</button>
               </form>
             {% else %}–{% endif %}
           </td>
@@ -37,3 +38,4 @@
     {% endif %}
   </tbody>
 </table>
+</div>

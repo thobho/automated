@@ -2,9 +2,10 @@
 {% load i18n static %}
 
 {% block title %}{% translate "Zapytanie wysłane" %} – {% translate "Artyści dla szkół" %}{% endblock %}
-{% block head %}<link rel="stylesheet" href="{% static 'inquiries/compare.css' %}">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'inquiries/inquiries.css' %}"><link rel="stylesheet" href="{% static 'inquiries/compare.css' %}">{% endblock %}
 
 {% block content %}
+<div class="page">
   <h1>{% translate "Zapytanie wysłane" %}</h1>
   {% if inquiry.status == "accepted" %}
     {% for r in answers %}{% if r.is_chosen %}
@@ -18,37 +19,46 @@
       </section>
     {% endif %}{% endfor %}
   {% else %}
-    <p role="status">{% blocktranslate count n=contacts|length %}Wysłaliśmy zapytanie do artysty. Dostanie e-mail z linkiem do zapytania.{% plural %}Wysłaliśmy to samo zapytanie do {{ n }} artystów. Każdy dostanie e-mail z linkiem do zapytania i informację, że dostało je kilka osób.{% endblocktranslate %}</p>
+    <p class="alert alert--success" role="status">{% blocktranslate count n=contacts|length %}Wysłaliśmy zapytanie do artysty. Dostanie e-mail z linkiem do zapytania.{% plural %}Wysłaliśmy to samo zapytanie do {{ n }} artystów. Każdy dostanie e-mail z linkiem do zapytania i informację, że dostało je kilka osób.{% endblocktranslate %}</p>
   {% endif %}
 
   {% if offers %}
-    <h2>{% translate "Oferty" %}</h2>
-    {% if decidable %}<p>{% translate "Akceptacja to wstępna rezerwacja. Umowę, fakturę lub rachunek i płatność ustalacie z artystą poza serwisem." %}</p>{% endif %}
-    {% include "inquiries/_compare.html" %}
+    <section class="section">
+      <h2>{% translate "Oferty" %}</h2>
+      {% if decidable %}<p>{% translate "Akceptacja to wstępna rezerwacja. Umowę, fakturę lub rachunek i płatność ustalacie z artystą poza serwisem." %}</p>{% endif %}
+      {% include "inquiries/_compare.html" %}
+    </section>
   {% endif %}
 
-  <h2>{% translate "Dane kontaktowe" %}</h2>
-  <p>{% translate "Te dane są widoczne tylko dla Twojej placówki i tylko tutaj. Nie podawaj ich dalej." %}</p>
-  <ul id="contacts">
-    {% for artist, email in contacts %}
-      <li>
-        <a href="{% url 'profiles:public' artist.slug %}">{{ artist.name }}</a>:
-        <a href="mailto:{{ email }}">{{ email }}</a>
-      </li>
-    {% endfor %}
-  </ul>
-  <h2>{% translate "Pozostali artyści" %}</h2>
-  <ul id="answers">
-    {% for r in others %}
-      <li class="answer-row">
-        <h3>{{ r.artist.name }}</h3>
-        <p class="answer-status">{% translate "Status" %}: {{ r.get_status_display }}</p>
-        {% include "inquiries/_answer.html" with offer=None decline=r.decline_answer %}
-      </li>
-    {% empty %}
-      <li>{% translate "Wszyscy adresaci wysłali ofertę." %}</li>
-    {% endfor %}
-  </ul>
-  <h2>{% translate "Treść zapytania" %}</h2>
-  {% include "inquiries/_details.html" %}
+  <section class="section">
+    <h2>{% translate "Dane kontaktowe" %}</h2>
+    <p>{% translate "Te dane są widoczne tylko dla Twojej placówki i tylko tutaj. Nie podawaj ich dalej." %}</p>
+    <ul id="contacts" class="contact-list">
+      {% for artist, email in contacts %}
+        <li>
+          <a href="{% url 'profiles:public' artist.slug %}">{{ artist.name }}</a>:
+          <a href="mailto:{{ email }}">{{ email }}</a>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+  <section class="section">
+    <h2>{% translate "Pozostali artyści" %}</h2>
+    <ul id="answers" class="answer-list">
+      {% for r in others %}
+        <li class="answer-row card">
+          <h3 class="card__title">{{ r.artist.name }}</h3>
+          <p class="answer-status card__meta">{% translate "Status" %}: {{ r.get_status_display }}</p>
+          {% include "inquiries/_answer.html" with offer=None decline=r.decline_answer %}
+        </li>
+      {% empty %}
+        <li>{% translate "Wszyscy adresaci wysłali ofertę." %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  <section class="section">
+    <h2>{% translate "Treść zapytania" %}</h2>
+    {% include "inquiries/_details.html" %}
+  </section>
+</div>
 {% endblock %}
