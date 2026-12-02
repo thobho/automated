@@ -5,49 +5,55 @@
 
 {% block head %}
   <link rel="stylesheet" href="{% static 'catalog/catalog.css' %}">
+  <script src="{% static 'catalog/filters.js' %}" defer></script>
   {% if can_inquire %}<script src="{% static 'catalog/pick.js' %}" defer></script>{% endif %}
 {% endblock %}
 
 {% block content %}
-  <h1>{% translate "Artyści" %}</h1>
-  {% include "catalog/_filters.html" %}
-  {% if page.cards %}
-    <p class="catalog-count" role="status">{{ found }}</p>
-    <ul class="catalog-grid" aria-label="{% translate 'Lista artystów' %}">
-      {% for card in page.cards %}
-        {% include "catalog/_card.html" %}
-      {% endfor %}
-    </ul>
-    {% if can_inquire %}
-      <form id="pick-form" class="catalog-pick" method="get" action="{% url 'catalog:list' %}" aria-label="{% translate 'Wybór artystów do zapytania' %}" data-max="{{ max_artists }}">
-        {% for name, value in filters.active.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
-        {% if page.number > 1 %}<input type="hidden" name="strona" value="{{ page.number }}">{% endif %}
-        {% for slug in selected_off_page %}<input type="hidden" name="artysta" value="{{ slug }}">{% endfor %}
-        <p class="catalog-pick__count" id="pick-count" role="status">{% blocktranslate with n=selected_count max=max_artists %}Wybrano: {{ n }}/{{ max }}{% endblocktranslate %}</p>
-        <p class="catalog-pick__limit" id="pick-limit"{% if not limit_reached %} hidden{% endif %}>{% blocktranslate with max=max_artists %}Możesz wybrać najwyżej {{ max }} artystów. Odznacz kogoś, aby wybrać innego.{% endblocktranslate %}</p>
-        <div class="catalog-pick__actions">
-          <button type="submit" formaction="{% url 'inquiries:new_many' %}" data-pick-send>{% blocktranslate with n=selected_count max=max_artists %}Zapytaj wybranych ({{ n }}/{{ max }}){% endblocktranslate %}</button>
-          <button type="submit" class="catalog-pick__keep">{% translate "Zapamiętaj wybór" %}</button>
-        </div>
-      </form>
-    {% endif %}
-    {% if page.pages > 1 %}
-      {% include "catalog/_pagination.html" %}
-    {% endif %}
-  {% elif filtered %}
-    <p class="catalog-count" role="status">{{ found }}</p>
-    <section class="catalog-empty" aria-labelledby="empty-title">
-      <h2 id="empty-title">{% translate "Żaden artysta nie pasuje do tych filtrów" %}</h2>
-      <p>{% translate "Spróbuj szerszych filtrów, usuń wybrany filtr:" %}</p>
-      <ul class="catalog-empty__links">
-        {% for item in active_links %}
-          <li><a href="{{ item.url }}">{% blocktranslate with label=item.label %}Usuń filtr: {{ label }}{% endblocktranslate %}</a></li>
+  <div class="page">
+    <h1>{% translate "Artyści" %}</h1>
+    <p class="page__lead">{% translate "Wybierz artystów dla swojej szkoły lub przedszkola i zapytaj o termin." %}</p>
+    {% include "catalog/_filters.html" %}
+    {% if page.cards %}
+      <p class="catalog-count" role="status">{{ found }}</p>
+      <ul class="catalog-grid" aria-label="{% translate 'Lista artystów' %}">
+        {% for card in page.cards %}
+          {% include "catalog/_card.html" %}
         {% endfor %}
       </ul>
-      <p><a href="{% url 'catalog:list' %}">{% translate "Wyczyść filtry" %}</a></p>
-      <p><a class="catalog-empty__cta" href="{{ notice_url }}">{% translate "Opublikuj ogłoszenie, a artyści zgłoszą się sami" %}</a></p>
-    </section>
-  {% else %}
-    <p class="catalog-empty">{% translate "Nie ma jeszcze żadnych opublikowanych artystów. Zajrzyj tu wkrótce." %}</p>
-  {% endif %}
+      {% if can_inquire %}
+        <form id="pick-form" class="catalog-pick" method="get" action="{% url 'catalog:list' %}" aria-label="{% translate 'Wybór artystów do zapytania' %}" data-max="{{ max_artists }}">
+          {% for name, value in filters.active.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+          {% if page.number > 1 %}<input type="hidden" name="strona" value="{{ page.number }}">{% endif %}
+          {% for slug in selected_off_page %}<input type="hidden" name="artysta" value="{{ slug }}">{% endfor %}
+          <p class="catalog-pick__count" id="pick-count" role="status">{% blocktranslate with n=selected_count max=max_artists %}Wybrano: {{ n }}/{{ max }}{% endblocktranslate %}</p>
+          <p class="catalog-pick__limit" id="pick-limit"{% if not limit_reached %} hidden{% endif %}>{% blocktranslate with max=max_artists %}Możesz wybrać najwyżej {{ max }} artystów. Odznacz kogoś, aby wybrać innego.{% endblocktranslate %}</p>
+          <div class="catalog-pick__actions">
+            <button type="submit" class="button" formaction="{% url 'inquiries:new_many' %}" data-pick-send>{% blocktranslate with n=selected_count max=max_artists %}Zapytaj wybranych ({{ n }}/{{ max }}){% endblocktranslate %}</button>
+            <button type="submit" class="button button--secondary catalog-pick__keep">{% translate "Zapamiętaj wybór" %}</button>
+          </div>
+        </form>
+      {% endif %}
+      {% if page.pages > 1 %}
+        {% include "catalog/_pagination.html" %}
+      {% endif %}
+    {% elif filtered %}
+      <p class="catalog-count" role="status">{{ found }}</p>
+      <section class="empty-state catalog-empty" aria-labelledby="empty-title">
+        <h2 class="empty-state__title" id="empty-title">{% translate "Żaden artysta nie pasuje do tych filtrów" %}</h2>
+        <p>{% translate "Spróbuj szerszych filtrów, usuń wybrany filtr:" %}</p>
+        <ul class="catalog-empty__links">
+          {% for item in active_links %}
+            <li><a href="{{ item.url }}">{% blocktranslate with label=item.label %}Usuń filtr: {{ label }}{% endblocktranslate %}</a></li>
+          {% endfor %}
+        </ul>
+        <div class="cluster">
+          <a class="button catalog-empty__cta" href="{{ notice_url }}">{% translate "Opublikuj ogłoszenie, a artyści zgłoszą się sami" %}</a>
+          <a class="button button--secondary" href="{% url 'catalog:list' %}">{% translate "Wyczyść filtry" %}</a>
+        </div>
+      </section>
+    {% else %}
+      <p class="empty-state catalog-empty">{% translate "Nie ma jeszcze żadnych opublikowanych artystów. Zajrzyj tu wkrótce." %}</p>
+    {% endif %}
+  </div>
 {% endblock %}

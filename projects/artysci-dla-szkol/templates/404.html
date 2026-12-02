@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Nie znaleziono strony" %} – {% translate "Artyści dla szkół" %}{% endblock %}
+
+{# No CSRF token here: every 404 must look the same (an unknown, expired or revoked link gives identical bodies). #}
+{% block body_attrs %}{% endblock %}
+
+{% block content %}
+  <section class="notfound">
+    <p class="notfound__code" aria-hidden="true">404</p>
+    <h1>{% translate "Nie znaleziono strony" %}</h1>
+    <p>{% translate "Tej strony nie ma albo adres jest nieaktualny. Sprawdź adres albo zacznij od strony głównej." %}</p>
+    <div class="cluster">
+      <a class="button" href="{% url 'core:home' %}">{% translate "Wróć na stronę główną" %}</a>
+      <a class="button button--secondary" href="{% url 'catalog:list' %}">{% translate "Zobacz artystów" %}</a>
+    </div>
+  </section>
+{% endblock %}
