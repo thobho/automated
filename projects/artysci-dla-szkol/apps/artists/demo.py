@@ -1021,6 +1021,8 @@ def _ensure_published(artist: Artist) -> int:
     from apps.profiles import publication
     from apps.profiles.models import PublishedPage
 
+    if artist.publication_status == PublicationStatus.WITHDRAWN:
+        return 0  # the artist took the page down: the seed does not republish it (as D137)
     if artist.publication_status == PublicationStatus.PUBLISHED:
         if PublishedPage.objects.filter(artist=artist).exists():
             return 0

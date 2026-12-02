@@ -1151,7 +1151,7 @@ What the page and its preview guarantee, and where it is tested:
   snapshot, catalog row and the required statements. Logic: `apps/artists/demo.py`,
   `seed_demo_artists()`.
 - Idempotent: a second run only fills what is missing and never overwrites what an artist
-  changed. `DEMO_DATA_ENABLED` (default false; on in dev, test and pirx) gates the command, so
+  changed; a withdrawn demo page stays withdrawn. `DEMO_DATA_ENABLED` (default false; on in dev, test and pirx) gates the command, so
   production settings refuse with `CommandError` before creating anything.
 
 ### Catalog performance and the load test (US-4.7, D131)
