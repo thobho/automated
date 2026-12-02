@@ -77,6 +77,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "apps.core.security.csp_nonce",
                 "apps.inquiries.context.inbox_nav",
+                "apps.core.context.site_shell",
             ],
         },
     },
@@ -106,6 +107,9 @@ LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/"
 LOGIN_CHALLENGE_TTL = env.int("LOGIN_CHALLENGE_TTL", default=900)  # seconds
 DEFAULT_FROM_EMAIL = env.str("DEFAULT_FROM_EMAIL", default="Artyści dla szkół <no-reply@localhost>")
+# Contact address shown in the footer of every page (US-12.2). A placeholder until the owner
+# sets the real one.
+CONTACT_EMAIL = env.str("CONTACT_EMAIL", default="kontakt@example.invalid")
 
 # Limits (apps/accounts/throttling.py), counted in PostgreSQL so all workers share them (D96).
 LOGIN_THROTTLE_LIMIT = env.int("LOGIN_THROTTLE_LIMIT", default=5)  # failed codes per e-mail

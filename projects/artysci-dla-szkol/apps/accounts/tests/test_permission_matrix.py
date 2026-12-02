@@ -57,6 +57,7 @@ MATRIX = {
     "notices:new": ("200", "200", "200", "200"),  # placeholder until US-6.1, public, GET only
     "profiles:sitemap": ("200", "200", "200", "200"),  # public by design: published pages only
     "core:private-media": ("404", "404", "404", "404"),  # signed token is the permission
+    "core:styleguide": ("404", "404", "404", "404"),  # component page, DEBUG only (US-12.1)
     "trust:terms": ("200", "200", "200", "200"),
     "trust:privacy": ("200", "200", "200", "200"),
     "trust:cookies": ("200", "200", "200", "200"),

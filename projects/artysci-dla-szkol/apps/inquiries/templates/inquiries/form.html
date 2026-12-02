@@ -1,42 +1,78 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n static %}
 
 {% block title %}{% translate "Zapytanie do artysty" %} – {% translate "Artyści dla szkół" %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'inquiries/inquiries.css' %}">{% endblock %}
 
 {% block content %}
+<div class="page page--narrow">
   <h1>{% if many %}{% translate "Zapytanie do artystów" %}{% else %}{% translate "Zapytanie do artysty" %}{% endif %}: {{ names }}</h1>
-  <p>{% translate "Opisz swoją potrzebę. Dane kontaktowe wybranych artystów zobaczysz od razu po wysłaniu zapytania." %}</p>
-  {% if many %}<p id="many-note">{% translate "To samo zapytanie trafi do wszystkich wybranych artystów, a każdy z nich zobaczy, że dostało je kilka osób." %}</p>{% endif %}
+  <p class="page__lead">{% translate "Opisz swoją potrzebę. Dane kontaktowe wybranych artystów zobaczysz od razu po wysłaniu zapytania." %}</p>
+  {% if many %}<p class="alert alert--info" id="many-note">{% translate "To samo zapytanie trafi do wszystkich wybranych artystów, a każdy z nich zobaczy, że dostało je kilka osób." %}</p>{% endif %}
   {% if anonymous %}
-    <p id="login-note">{% translate "Wypełnij formularz, a potem zaloguj się lub załóż konto placówki. Wpisane dane zachowamy w tej przeglądarce." %}</p>
+    <p class="alert alert--info" id="login-note">{% translate "Wypełnij formularz, a potem zaloguj się lub załóż konto placówki. Wpisane dane zachowamy w tej przeglądarce." %}</p>
   {% elif unconfirmed %}
-    <p id="login-note">{% translate "Szkic zapiszemy na koncie placówki. Otworzysz go po potwierdzeniu adresu e-mail linkiem z wiadomości, także na innym urządzeniu." %}</p>
+    <p class="alert alert--info" id="login-note">{% translate "Szkic zapiszemy na koncie placówki. Otworzysz go po potwierdzeniu adresu e-mail linkiem z wiadomości, także na innym urządzeniu." %}</p>
   {% endif %}
   {% if form.errors %}
-    <p id="form-error" role="alert">{% translate "Popraw zaznaczone pola i spróbuj ponownie." %}</p>
+    <p class="alert alert--error" id="form-error" role="alert"><strong class="alert__title">{% translate "Błąd" %}</strong> {% translate "Popraw zaznaczone pola i spróbuj ponownie." %}</p>
   {% endif %}
   <form method="post" action="{{ action }}" novalidate>
     {% csrf_token %}
-    <fieldset>
-      <legend>{{ form.date_kind.label }}</legend>
-      {{ form.date_kind }}
-      {% if form.date_kind.errors %}<p id="date_kind-error" role="alert">{{ form.date_kind.errors.0 }}</p>{% endif %}
-    </fieldset>
-    {% for field in form %}
-      {% if field.name != "date_kind" %}
-        <p>
-          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+    <fieldset class="form-section">
+      <legend>{% translate "Kiedy" %}</legend>
+      <fieldset class="choices field">
+        <legend class="choices__legend">{{ form.date_kind.label }}</legend>
+        <div class="radio-group">{{ form.date_kind }}</div>
+        {% if form.date_kind.errors %}<p class="field__error" id="date_kind-error" role="alert">{{ form.date_kind.errors.0 }}</p>{% endif %}
+      </fieldset>
+      <div class="form-row">
+        {% for field in form %}{% if field.name == "date_from" or field.name == "date_to" %}
+          <div class="field">
+            <label class="field__label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {% if field.name == "date_from" %}<p class="field__hint" id="date-hint">{% translate "Dla terminu elastycznego zostaw daty puste." %}</p>{% endif %}
+            {{ field }}
+            {% if field.errors %}<p class="field__error" id="{{ field.name }}-error" role="alert">{{ field.errors.0 }}</p>{% endif %}
+          </div>
+        {% endif %}{% endfor %}
+      </div>
+      {% with field=form.approx_hour %}
+        <div class="field">
+          <label class="field__label" for="{{ field.id_for_label }}">{{ field.label }}</label>
           {{ field }}
-          {% if field.name == "date_from" %}<span id="date-hint">{% translate "Dla terminu elastycznego zostaw daty puste." %}</span>{% endif %}
-        </p>
-        {% if field.errors %}<p id="{{ field.name }}-error" role="alert">{{ field.errors.0 }}</p>{% endif %}
+          {% if field.errors %}<p class="field__error" id="{{ field.name }}-error" role="alert">{{ field.errors.0 }}</p>{% endif %}
+        </div>
+      {% endwith %}
+    </fieldset>
+    <fieldset class="form-section">
+      <legend>{% translate "Gdzie i dla kogo" %}</legend>
+      {% for field in form %}{% if field.name == "place" or field.name == "children_count" or field.name == "age_group" or field.name == "classes" %}
+        <div class="field">
+          <label class="field__label" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="req" aria-hidden="true">*</span>{% endif %}</label>
+          {{ field }}
+          {% if field.errors %}<p class="field__error" id="{{ field.name }}-error" role="alert">{{ field.errors.0 }}</p>{% endif %}
+        </div>
+      {% endif %}{% endfor %}
+    </fieldset>
+    <fieldset class="form-section">
+      <legend>{% translate "Oferta, budżet i uwagi" %}</legend>
+      {% for field in form %}{% if field.name == "offer" or field.name == "budget_pln" or field.name == "notes" %}
+        <div class="field">
+          <label class="field__label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.errors %}<p class="field__error" id="{{ field.name }}-error" role="alert">{{ field.errors.0 }}</p>{% endif %}
+        </div>
+      {% endif %}{% endfor %}
+    </fieldset>
+    <p class="required-note"><span class="req" aria-hidden="true">*</span> {% translate "Pole wymagane. Pozostałe pola są opcjonalne." %}</p>
+    <div class="form-actions">
+      <button class="button button--lg" type="submit">
+        {% if anonymous or unconfirmed %}{% translate "Zapisz i przejdź do logowania" %}{% else %}{% translate "Zapisz szkic" %}{% endif %}
+      </button>
+      {% if anonymous %}
+        <span>{% translate "Nie masz konta?" %} <a href="{{ register_url }}?next={{ here|urlencode:'' }}">{% translate "Załóż konto placówki" %}</a></span>
       {% endif %}
-    {% endfor %}
-    <button type="submit">
-      {% if anonymous or unconfirmed %}{% translate "Zapisz i przejdź do logowania" %}{% else %}{% translate "Zapisz szkic" %}{% endif %}
-    </button>
+    </div>
   </form>
-  {% if anonymous %}
-    <p>{% translate "Nie masz konta?" %} <a href="{{ register_url }}?next={{ here|urlencode:'' }}">{% translate "Załóż konto placówki" %}</a></p>
-  {% endif %}
+</div>
 {% endblock %}

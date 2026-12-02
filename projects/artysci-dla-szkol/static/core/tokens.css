@@ -1,0 +1,132 @@
+/* Design tokens (US-12.1, D143). The only place where colours, type, spacing, radii, shadows
+   and the focus ring are defined: other stylesheets use var(--…) and never a raw value.
+   Every text/background pair the components use is listed in apps/core/design.py and checked
+   for WCAG AA by apps/core/tests/test_design.py. Fonts are served by us (D11). */
+
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../vendor/fonts/atkinson-hyperlegible-next/latin-400-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../vendor/fonts/atkinson-hyperlegible-next/latin-ext-400-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../vendor/fonts/atkinson-hyperlegible-next/latin-700-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../vendor/fonts/atkinson-hyperlegible-next/latin-ext-700-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("../vendor/fonts/atkinson-hyperlegible-next/latin-800-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("../vendor/fonts/atkinson-hyperlegible-next/latin-ext-800-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  /* Colour. Light page, notebook-ink text, sunflower as the one warm accent (main actions),
+     deep teal as the calm secondary (links, secondary actions). */
+  --color-bg: #ffffff;
+  --color-surface: #f4f5f2;
+  --color-ink: #1b2430;
+  --color-ink-muted: #4a5563;
+  --color-border: #7c8592;
+  --color-border-subtle: #d5d9de;
+  --color-accent: #f2b233;
+  --color-accent-hover: #e5a01b;
+  --color-accent-edge: #a86f00;
+  --color-accent-soft: #fdf0cf;
+  --color-on-accent: #1b2430;
+  --color-secondary: #1f5f63;
+  --color-secondary-hover: #174a4d;
+  --color-secondary-soft: #e3f0ef;
+  --color-on-secondary: #ffffff;
+  --color-danger: #b3261e;
+  --color-danger-hover: #8f1e18;
+  --color-danger-soft: #fcebea;
+  --color-on-danger: #ffffff;
+  --color-success: #1e6b3a;
+  --color-success-soft: #e5f3ea;
+  --color-warning: #7a4a00;
+  --color-warning-soft: #fff3d6;
+  --color-info: #1f4f8a;
+  --color-info-soft: #e6eef8;
+  --color-disabled: #e6e8eb;
+  --color-on-disabled: #4a5563;
+  --color-focus: #1f4f8a;
+
+  /* Type. One family; 400 and 700 for text, 800 only for display sizes. A classical scale
+     (16, 18, 21, 24, 36, 48, 60 px); the two largest steps shrink on phones. */
+  --font-family: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-weight-regular: 400;
+  --font-weight-bold: 700;
+  --font-weight-display: 800;
+  --font-size-sm: 1rem;
+  --font-size-base: 1.125rem;
+  --font-size-md: 1.3125rem;
+  --font-size-lg: 1.5rem;
+  --font-size-xl: clamp(1.75rem, 1.4rem + 1.6vw, 2.25rem);
+  --font-size-2xl: clamp(2.125rem, 1.6rem + 2.4vw, 3rem);
+  --font-size-display: clamp(2.5rem, 1.8rem + 3.2vw, 3.75rem);
+  --line-height-body: 1.55;
+  --line-height-tight: 1.15;
+  --measure: 68ch;
+
+  /* Spacing: a 4 px base. */
+  --space-1: .25rem;
+  --space-2: .5rem;
+  --space-3: .75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+
+  /* Radii follow hierarchy: small controls, larger containers, round badges. */
+  --radius-sm: .25rem;
+  --radius-md: .5rem;
+  --radius-lg: .875rem;
+  --radius-pill: 999px;
+
+  /* Shadows: only for things that float above the page, tinted with the ink colour. */
+  --shadow-raised: 0 1px 2px rgb(27 36 48 / .08), 0 4px 12px rgb(27 36 48 / .08);
+  --shadow-overlay: 0 8px 28px rgb(27 36 48 / .18);
+
+  /* Focus ring: 3 px, offset from the element, visible on every background in the palette. */
+  --focus-ring-width: 3px;
+  --focus-ring-offset: 2px;
+  --focus-ring: var(--focus-ring-width) solid var(--color-focus);
+
+  --control-height: 2.75rem;
+  --control-height-sm: 2.25rem;
+  --control-height-lg: 3.25rem;
+}

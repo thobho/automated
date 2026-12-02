@@ -1,4 +1,4 @@
-{% load static i18n %}<!doctype html>
+{% load static i18n shell %}<!doctype html>
 {% get_current_language as LANGUAGE_CODE %}
 <html lang="{{ LANGUAGE_CODE }}">
 <head>
@@ -7,45 +7,86 @@
   <title>{% block title %}{% translate "Artyści dla szkół" %}{% endblock %}</title>
   {# Strict CSP: HTMX must not eval, run swapped-in scripts or inject its indicator <style>. #}
   <meta name="htmx-config" content='{"allowEval": false, "allowScriptTags": false, "includeIndicatorStyles": false}'>
+  {# Design tokens and the site shell (header, menu, footer, messages: US-12.2) on every page, #}
+  {# including the public artist page; local files only (D11), no inline styles (strict CSP). #}
+  <link rel="stylesheet" href="{% static 'core/tokens.css' %}">
+  <link rel="stylesheet" href="{% static 'core/shell.css' %}">
+  {# The rest of the design system (US-12.1). The artist page empties this block: it keeps its own themes. #}
+  {% block styles %}
+  <link rel="preload" href="{% static 'vendor/fonts/atkinson-hyperlegible-next/latin-400-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{% static 'core/base.css' %}">
+  <link rel="stylesheet" href="{% static 'core/components.css' %}">
+  <link rel="stylesheet" href="{% static 'core/pages.css' %}">
+  {% endblock %}
   {% block head %}{% endblock %}
+  {# Not deferred: it marks <html> with "js" before the first paint, so the phone menu starts closed. #}
+  <script src="{% static 'core/menu.js' %}"></script>
   {# HTMX is vendored (D11): never load it from a CDN. #}
   <script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>
 </head>
 {# Send the CSRF token with every HTMX request. #}
-<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
-  {% block skip_link %}{% endblock %}
-  <header>
-    <nav aria-label="{% translate 'Konto' %}">
-      <a href="{% url 'catalog:list' %}">{% translate "Artyści" %}</a>
-      {% if user.is_authenticated %}
-        {% if inbox_unread is not None %}
-          <a href="{% url 'inquiries:inbox' %}" id="inbox-link">{% translate "Zapytania" %}{% if inbox_unread %} <span id="inbox-unread">({% blocktranslate count n=inbox_unread %}{{ n }} nowe{% plural %}{{ n }} nowych{% endblocktranslate %})</span>{% endif %}</a>
-        {% endif %}
-        <a href="{% url 'accounts:settings' %}">{% translate "Ustawienia konta" %}</a>
-        {# Logout is POST-only (CSRF-protected); the server ends the session. #}
-        <form method="post" action="{% url 'accounts:logout' %}">
-          {% csrf_token %}
-          <button type="submit">{% translate "Wyloguj" %}</button>
-        </form>
-      {% else %}
-        <a href="{% url 'accounts:login' %}">{% translate "Zaloguj" %}</a>
-      {% endif %}
-    </nav>
+<body{% block body_attrs %} hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'{% endblock %}>
+  {# First thing in the tab order; a page may point it at its own content block. #}
+  {% block skip_link %}<a class="skip-link" href="#main">{% translate "Przejdź do treści" %}</a>{% endblock %}
+  <header class="site-header">
+    <div class="site-header__bar">
+      <a class="wordmark" translate="no" href="{% url 'core:home' %}"{% if nav_current == "home" %} aria-current="page"{% endif %}>{% translate "Artyści dla szkół" %}</a>
+      <button type="button" class="site-header__toggle" data-menu-toggle aria-expanded="false" aria-controls="site-menu">
+        {% translate "Menu" %}{% if inbox_unread %}<span class="site-header__toggle-count" aria-hidden="true">{{ inbox_unread }}</span>{% endif %}
+      </button>
+      <nav class="site-nav" id="site-menu" aria-label="{% translate 'Menu główne' %}">
+        <ul class="site-nav__list">
+          <li><a class="site-nav__link" href="{% url 'catalog:list' %}"{% if nav_current == "catalog" %} aria-current="page"{% endif %}>{% translate "Katalog" %}</a></li>
+          {# Sections of the home page (T72); until they exist the browser simply opens the home page. #}
+          <li><a class="site-nav__link" href="{% url 'core:home' %}#dla-szkol">{% translate "Dla szkół" %}</a></li>
+          <li><a class="site-nav__link" href="{% url 'core:home' %}#dla-artystow">{% translate "Dla artystów" %}</a></li>
+        </ul>
+        <ul class="site-nav__list site-nav__list--account">
+          {% if user.is_authenticated %}
+            {% if inbox_unread is not None %}
+              <li><a class="site-nav__link" href="{% url 'inquiries:inbox' %}" id="inbox-link"{% if nav_current == "inquiries" %} aria-current="page"{% endif %}>{% translate "Zapytania" %}{% if inbox_unread %} <span class="site-nav__count" id="inbox-unread">({{ inbox_unread|unread_label }})</span>{% endif %}</a></li>
+            {% endif %}
+            <li><a class="site-nav__link" href="{% url 'accounts:settings' %}"{% if nav_current == "settings" %} aria-current="page"{% endif %}>{% translate "Ustawienia konta" %}</a></li>
+            <li>
+              {# Logout is POST-only (CSRF-protected); the server ends the session. #}
+              <form class="site-nav__form" method="post" action="{% url 'accounts:logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="site-nav__link site-nav__button">{% translate "Wyloguj" %}</button>
+              </form>
+            </li>
+          {% else %}
+            <li><a class="site-nav__link site-nav__link--login" href="{% url 'accounts:login' %}"{% if nav_current == "login" %} aria-current="page"{% endif %}>{% translate "Zaloguj" %}</a></li>
+          {% endif %}
+        </ul>
+      </nav>
+    </div>
   </header>
-  <main id="main">
+  <main id="main" tabindex="-1">
     {% if messages %}
-      <div role="status">
-        <ul>{% for message in messages %}<li>{{ message }}</li>{% endfor %}</ul>
+      <div class="site-messages" role="status">
+        {% for message in messages %}
+          <div class="alert alert--{% if message.level_tag == 'error' or message.level_tag == 'warning' or message.level_tag == 'success' %}{{ message.level_tag }}{% else %}info{% endif %}">
+            <strong class="alert__title">{% if message.level_tag == "error" %}{% translate "Błąd" %}{% elif message.level_tag == "warning" %}{% translate "Uwaga" %}{% elif message.level_tag == "success" %}{% translate "Gotowe" %}{% else %}{% translate "Informacja" %}{% endif %}</strong>
+            <p>{{ message }}</p>
+          </div>
+        {% endfor %}
       </div>
     {% endif %}
     {% block content %}{% endblock %}
   </main>
-  <footer>
-    <nav aria-label="{% translate 'Dokumenty prawne' %}">
-      <a href="{% url 'trust:terms' %}">{% translate "Regulamin" %}</a>
-      <a href="{% url 'trust:privacy' %}">{% translate "Polityka prywatności" %}</a>
-      <a href="{% url 'trust:cookies' %}">{% translate "Informacja o ciasteczkach" %}</a>
-    </nav>
+  <footer class="site-footer">
+    <div class="site-footer__inner">
+      <p class="site-footer__about">{% translate "Artyści dla szkół łączy szkoły i przedszkola z artystami, którzy prowadzą koncerty, spektakle i warsztaty dla dzieci." %}</p>
+      <nav aria-label="{% translate 'Dokumenty prawne' %}">
+        <ul class="site-footer__links">
+          <li><a href="{% url 'trust:terms' %}">{% translate "Regulamin" %}</a></li>
+          <li><a href="{% url 'trust:privacy' %}">{% translate "Polityka prywatności" %}</a></li>
+          <li><a href="{% url 'trust:cookies' %}">{% translate "Informacja o ciasteczkach" %}</a></li>
+        </ul>
+      </nav>
+      {# Plain text, not a mailto: link: page checks assert no mailto: anywhere (no leaked contact data, D9). #}
+      {% if contact_email %}<p class="site-footer__contact">{% translate "Kontakt:" %} <span class="site-footer__email">{{ contact_email }}</span></p>{% endif %}
+    </div>
   </footer>
 </body>
 </html>

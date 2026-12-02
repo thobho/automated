@@ -1,0 +1,26 @@
+/* Layout of the component page only (/_styleguide/, DEBUG). Not part of the design system. */
+.sg { padding-block: var(--space-6) var(--space-8); }
+.sg-section { padding-block: var(--space-6); border-top: 1px solid var(--color-border-subtle); }
+.sg-row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; margin-bottom: var(--space-4); }
+.sg-cols { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); }
+.sg-swatches { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); list-style: none; padding: 0; }
+.sg-swatch { margin: 0; font-size: var(--font-size-sm); }
+.sg-swatch::before {
+  content: ""; display: block; height: 3.5rem; margin-bottom: var(--space-1);
+  border: 1px solid var(--color-border-subtle); border-radius: var(--radius-sm);
+}
+.sg-swatch--bg::before { background: var(--color-bg); }
+.sg-swatch--surface::before { background: var(--color-surface); }
+.sg-swatch--ink::before { background: var(--color-ink); }
+.sg-swatch--ink-muted::before { background: var(--color-ink-muted); }
+.sg-swatch--border::before { background: var(--color-border); }
+.sg-swatch--accent::before { background: var(--color-accent); }
+.sg-swatch--accent-soft::before { background: var(--color-accent-soft); }
+.sg-swatch--secondary::before { background: var(--color-secondary); }
+.sg-swatch--secondary-soft::before { background: var(--color-secondary-soft); }
+.sg-swatch--danger::before { background: var(--color-danger); }
+.sg-swatch--success::before { background: var(--color-success); }
+.sg-swatch--warning::before { background: var(--color-warning); }
+.sg-swatch--info::before { background: var(--color-info); }
+.sg-swatch--focus::before { background: var(--color-focus); }
+.sg-type > * { margin-bottom: var(--space-3); }
