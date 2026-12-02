@@ -4,22 +4,26 @@
 {% block title %}{% translate "Logowanie" %} – {% translate "Artyści dla szkół" %}{% endblock %}
 
 {% block content %}
-  <h1>{% translate "Logowanie" %}</h1>
-  <p>{% translate "Podaj adres e-mail konta. Wyślemy na niego link do logowania i 6-cyfrowy kod. Nie używamy haseł." %}</p>
-  <form method="post" action="{% url 'accounts:login' %}" novalidate>
-    {% csrf_token %}
-    <input type="hidden" name="next" value="{{ next }}">
-    <p>
-      <label for="id_email">{% translate "Adres e-mail" %}</label>
-      <input type="email" id="id_email" name="email" value="{{ form.email.value|default:'' }}"
-             autocomplete="email" maxlength="254" required
-             {% if form.errors %}aria-invalid="true" aria-describedby="email-error"{% endif %}>
-    </p>
-    {% if form.errors %}
-      <p id="email-error" role="alert">{% translate "Podaj poprawny adres e-mail." %}</p>
-    {% endif %}
-    <button type="submit">{% translate "Wyślij link i kod" %}</button>
-  </form>
-  <p>{% translate "Nie masz konta?" %} <a href="{% url 'artists:register' %}">{% translate "Zarejestruj się jako artysta" %}</a>
-    {% translate "albo" %} <a href="{% url 'institutions:register' %}{% if next and next != '/' %}?next={{ next|urlencode:'' }}{% endif %}">{% translate "załóż konto placówki" %}</a></p>
+  <div class="auth">
+    <div class="card card--raised auth__card">
+      <h1>{% translate "Logowanie" %}</h1>
+      <p>{% translate "Podaj adres e-mail konta. Wyślemy na niego link do logowania i 6-cyfrowy kod. Nie używamy haseł." %}</p>
+      <form method="post" action="{% url 'accounts:login' %}" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+        <div class="field">
+          <label class="field__label" for="id_email">{% translate "Adres e-mail" %}</label>
+          <input class="input" type="email" id="id_email" name="email" value="{{ form.email.value|default:'' }}"
+                 autocomplete="email" maxlength="254" required
+                 {% if form.errors %}aria-invalid="true" aria-describedby="email-error"{% endif %}>
+          {% if form.errors %}
+            <p class="field__error" id="email-error" role="alert">{% translate "Podaj poprawny adres e-mail." %}</p>
+          {% endif %}
+        </div>
+        <button class="button button--lg" type="submit">{% translate "Wyślij link i kod" %}</button>
+      </form>
+      <p class="auth__alt">{% translate "Nie masz konta?" %} <a href="{% url 'artists:register' %}">{% translate "Zarejestruj się jako artysta" %}</a>
+        {% translate "albo" %} <a href="{% url 'institutions:register' %}{% if next and next != '/' %}?next={{ next|urlencode:'' }}{% endif %}">{% translate "załóż konto placówki" %}</a></p>
+    </div>
+  </div>
 {% endblock %}

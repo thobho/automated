@@ -1,17 +1,24 @@
-/* Offer comparison (US-5.5): a real table on wide screens, stacked cards below 48em. */
-.compare { border-collapse: collapse; width: 100%; margin: 1rem 0; }
-.compare th, .compare td { text-align: left; vertical-align: top; padding: .5rem .75rem; border: 1px solid #767676; }
-.compare thead th { background: #f2f2f2; }
-.compare tr.is-accepted th, .compare tr.is-accepted td, .compare td.is-accepted, .compare th.is-accepted { background: #e6f4ea; }
-.compare .actions form { display: inline; }
-.compare .actions button { min-height: 44px; min-width: 44px; }
-.visually-hidden { position: absolute; left: -9999px; }
-.accepted-card { border: 3px solid #0b6b2e; padding: 1rem; margin: 1rem 0; background: #e6f4ea; }
+/* Offer comparison (US-5.5, US-12.6): side-by-side columns on wide screens, stacked cards below 48em.
+   Colours and spacing come from static/core/tokens.css. */
+.compare-wrap { overflow-x: auto; margin: var(--space-4) 0 var(--space-5); }
+.compare { border-collapse: separate; border-spacing: 0; width: 100%; font-variant-numeric: tabular-nums; }
+.compare caption { text-align: left; font-weight: var(--font-weight-bold); font-size: var(--font-size-lg); padding-bottom: var(--space-3); }
+.compare th, .compare td { text-align: left; vertical-align: top; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-border-subtle); overflow-wrap: anywhere; }
+.compare tbody th { width: 10rem; color: var(--color-ink-muted); font-weight: var(--font-weight-bold); }
+.compare thead th { background: var(--color-surface); border-bottom: 2px solid var(--color-ink); font-size: var(--font-size-md); }
+.compare .is-accepted { background: var(--color-success-soft); }
+.compare .actions form { display: block; margin-top: var(--space-2); }
+.compare .actions .button { width: 100%; }
+.compare .actions .button--text { width: auto; }
+.accepted-card { border: 2px solid var(--color-success); border-radius: var(--radius-md); padding: var(--space-5); margin: var(--space-5) 0; background: var(--color-success-soft); }
+.accepted-card h2 { margin-top: 0; color: var(--color-success); }
 
 @media (max-width: 48em) {
   .compare, .compare tbody, .compare tr, .compare th, .compare td { display: block; width: 100%; }
   .compare thead { position: absolute; left: -9999px; }
-  .compare tr { border: 1px solid #767676; margin-bottom: 1rem; }
-  .compare td { border: 0; border-top: 1px solid #ddd; }
-  .compare td::before { content: attr(data-label); display: block; font-weight: bold; }
+  .compare tbody tr { margin: 0 0 var(--space-4); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-sm); }
+  .compare tbody th { width: 100%; padding-bottom: 0; border-bottom: 0; }
+  .compare td { border-bottom: 0; padding-top: var(--space-1); }
+  .compare td::before { content: attr(data-label); display: block; font-size: var(--font-size-sm); font-weight: var(--font-weight-bold); color: var(--color-ink-muted); }
+  .compare tbody th { background: var(--color-surface); }
 }

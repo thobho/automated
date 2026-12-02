@@ -1,70 +1,63 @@
-/* Public catalog (US-4.1): one column on a phone, more columns as the screen grows.
-   System font stack and no external requests (D11). */
-main { max-width: 72rem; margin-inline: auto; padding: 0 1rem 3rem; }
+/* Public catalog (US-4.1, US-12.4): filter panel, artist cards, result count, empty state, the pick bar.
+   Buttons, fields, badges, pagination and the empty state are the design-system components
+   (static/core/components.css); this file only lays them out. Tokens only, no external requests (D11). */
+
+/* Filter panel: a collapsible block (a <details>); filters.js folds it on a phone after a search. */
+.catalog-panel { margin: var(--space-4) 0; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-surface); }
+.catalog-panel__summary {
+  display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-height);
+  padding: var(--space-2) var(--space-4); font-weight: var(--font-weight-bold); font-size: var(--font-size-md); cursor: pointer;
+}
+.catalog-panel[open] > .catalog-panel__summary { border-bottom: 1px solid var(--color-border-subtle); }
+.catalog-filters {
+  display: grid; gap: var(--space-2) var(--space-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  align-items: end; padding: var(--space-4);
+}
+.catalog-filters .field { margin-bottom: 0; max-width: none; }
+.catalog-filters__field--search { grid-column: 1 / -1; } /* US-4.3: the search box takes the full row */
+.catalog-filters__actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: center; margin-top: var(--space-2); }
+
+.catalog-count { font-weight: var(--font-weight-bold); margin: var(--space-5) 0 0; }
+
+/* Artist cards: a photo or the typographic start (the initial), then name, type, place, price. */
 .catalog-grid {
-  list-style: none; margin: 1.5rem 0; padding: 0;
-  display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  list-style: none; margin: var(--space-4) 0 var(--space-5); padding: 0;
+  display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
 }
 .catalog-card {
-  display: flex; flex-direction: column; border: 1px solid #c9c4b8; border-radius: .5rem;
-  background: #fffdf8; overflow: hidden; position: relative;
+  display: flex; flex-direction: column; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md);
+  background: var(--color-bg); overflow: hidden; position: relative;
 }
+.catalog-card:hover { border-color: var(--color-secondary); }
 .catalog-card__photo { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
 .catalog-card__initial {
   display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 3;
-  background: #efe9da; color: #5a3d00; font-size: 4rem; font-weight: 700;
+  background: var(--color-accent-soft); color: var(--color-ink);
+  font-size: var(--font-size-display); font-weight: var(--font-weight-display); line-height: 1;
 }
-.catalog-card__body { padding: .75rem 1rem 1rem; }
-.catalog-card__body p { margin: .25rem 0; color: #3d3a33; }
-.catalog-card__name { margin: 0 0 .25rem; font-size: 1.2rem; }
-.catalog-card__name a { color: #1b3a6b; }
+.catalog-card__body { display: flex; flex-direction: column; flex: 1; padding: var(--space-4); }
+.catalog-card__body p { margin: var(--space-1) 0 0; color: var(--color-ink-muted); }
+.catalog-card__name { margin: 0; font-size: var(--font-size-md); }
+.catalog-card__name a { color: var(--color-ink); text-decoration: none; }
+.catalog-card__name a:hover { text-decoration: underline; }
 /* The whole card is clickable through the name link, which keeps one tab stop per card. */
 .catalog-card__name a::after { content: ""; position: absolute; inset: 0; }
-.catalog-card :focus-visible, .catalog-pagination :focus-visible { outline: 3px solid #1b3a6b; outline-offset: 2px; }
-.catalog-card__badge { font-weight: 600; color: #14532d; }
-.catalog-card__price { font-weight: 600; }
-.catalog-pagination { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
-.catalog-pagination a, .catalog-pagination span {
-  min-width: 2.75rem; min-height: 2.75rem; padding: 0 .75rem; box-sizing: border-box;
-  display: inline-flex; align-items: center; justify-content: center;
-  border: 1px solid #c9c4b8; border-radius: .4rem; text-decoration: none;
-}
-.catalog-pagination a { color: #1b3a6b; }
-.catalog-pagination [aria-current] { background: #1b3a6b; color: #fff; border-color: #1b3a6b; }
+.catalog-card:focus-within { outline: var(--focus-ring); outline-offset: var(--focus-ring-offset); }
+.catalog-card__name a:focus-visible { outline: none; }
+.catalog-card__badge { margin-top: var(--space-2) !important; }
+.catalog-card__price { margin-top: var(--space-3) !important; color: var(--color-ink) !important; font-weight: var(--font-weight-bold); font-size: var(--font-size-md); }
 
-/* Filters (US-4.2): a GET form that works without JavaScript. */
-.catalog-filters {
-  display: grid; gap: .75rem 1rem; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
-  align-items: end; margin: 1rem 0; padding: 1rem; border: 1px solid #c9c4b8; border-radius: .5rem;
-  background: #fffdf8;
-}
-.catalog-filters__field { display: flex; flex-direction: column; gap: .25rem; }
-.catalog-filters__field--search { grid-column: 1 / -1; } /* US-4.3: the search box takes the full row */
-.catalog-filters label { font-weight: 600; color: #3d3a33; }
-.catalog-filters select, .catalog-filters input {
-  min-height: 2.75rem; box-sizing: border-box; padding: 0 .5rem; font: inherit;
-  border: 1px solid #8a8576; border-radius: .4rem; background: #fff; color: #1f1d18;
-}
-.catalog-filters__actions { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
-.catalog-filters button, .catalog-empty__cta {
-  min-height: 2.75rem; padding: 0 1.25rem; box-sizing: border-box; font: inherit; font-weight: 600;
-  display: inline-flex; align-items: center; border: 0; border-radius: .4rem;
-  background: #1b3a6b; color: #fff; text-decoration: none; cursor: pointer;
-}
-.catalog-filters a, .catalog-empty a { color: #1b3a6b; }
-.catalog-empty__cta { color: #fff !important; }
-.catalog-filters :focus-visible, .catalog-empty :focus-visible { outline: 3px solid #1b3a6b; outline-offset: 2px; }
-.catalog-count { font-weight: 600; margin: 1rem 0 0; }
-.catalog-empty__links { padding-left: 1.25rem; }
-.catalog-empty__links li { margin: .5rem 0; }
+/* Empty results: the shared empty state, the filters to drop, the way to a notice. */
+.catalog-empty { margin-top: var(--space-4); }
+.catalog-empty__links { padding-left: var(--space-5); }
+.catalog-empty__links li { margin: var(--space-2) 0; }
+.catalog-empty .cluster { margin-top: var(--space-4); }
 
 /* "Zapytaj" checkboxes and the bar (US-5.2). The pick sits above the stretched card link. */
-.catalog-card__pick { position: relative; z-index: 1; display: flex; align-items: center; gap: .5rem; margin-top: .75rem; min-height: 2.75rem; }
-.catalog-card__pick input { width: 1.5rem; height: 1.5rem; }
-.catalog-card__pick label { font-weight: 600; color: #1b3a6b; }
-.catalog-pick { position: sticky; bottom: 0; background: #fffdf8; border-top: 2px solid #1b3a6b; padding: .75rem 1rem; margin: 1rem 0; z-index: 2; }
-.catalog-pick p { margin: 0 0 .5rem; }
-.catalog-pick__limit { color: #7a1f1f; font-weight: 600; }
-.catalog-pick__actions { display: flex; flex-wrap: wrap; gap: .75rem; }
-.catalog-pick button { min-height: 2.75rem; padding: .5rem 1rem; font: inherit; font-weight: 600; }
-.catalog-pick :focus-visible, .catalog-card__pick :focus-visible { outline: 3px solid #1b3a6b; outline-offset: 2px; }
+.catalog-card__pick { position: relative; z-index: 1; display: flex; align-items: center; gap: var(--space-2); margin-top: auto !important; padding-top: var(--space-3); min-height: var(--control-height); }
+.catalog-card__pick input { width: 1.5rem; height: 1.5rem; accent-color: var(--color-secondary); }
+.catalog-card__pick label { font-weight: var(--font-weight-bold); color: var(--color-secondary); }
+.catalog-pick { position: sticky; bottom: 0; background: var(--color-bg); border-top: 2px solid var(--color-secondary); box-shadow: var(--shadow-overlay); padding: var(--space-3) var(--space-4); margin: var(--space-4) 0; z-index: 2; }
+.catalog-pick p { margin: 0 0 var(--space-2); max-width: none; }
+.catalog-pick__limit { color: var(--color-danger); font-weight: var(--font-weight-bold); }
+.catalog-pick__actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }

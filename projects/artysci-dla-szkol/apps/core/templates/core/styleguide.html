@@ -1,0 +1,270 @@
+{% extends "base.html" %}
+{% load static %}
+{# Component page (US-12.1, D143): development only, so the copy is not translated. #}
+
+{% block title %}System wyglądu – Artyści dla szkół{% endblock %}
+
+{% block head %}
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="{% static 'core/styleguide.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="container sg">
+  <nav class="breadcrumb" aria-label="Okruszki">
+    <ol class="breadcrumb__list">
+      <li class="breadcrumb__item"><a href="{% url 'core:home' %}">Strona główna</a></li>
+      <li class="breadcrumb__item"><a href="#sg-breadcrumb">Dla twórców serwisu</a></li>
+      <li class="breadcrumb__item"><span aria-current="page">System wyglądu</span></li>
+    </ol>
+  </nav>
+
+  <h1>System wyglądu</h1>
+  <p class="text-muted">Wszystkie komponenty i ich stany. Strona działa tylko w trybie deweloperskim (DEBUG). Kolory, krój i odstępy pochodzą z <code>static/core/tokens.css</code>.</p>
+
+  <section class="sg-section" aria-labelledby="sg-colours">
+    <h2 id="sg-colours">Kolory</h2>
+    <ul class="sg-swatches">
+      <li class="sg-swatch sg-swatch--bg">Tło <code>bg</code></li>
+      <li class="sg-swatch sg-swatch--surface">Tło wyróżnione <code>surface</code></li>
+      <li class="sg-swatch sg-swatch--ink">Tekst <code>ink</code></li>
+      <li class="sg-swatch sg-swatch--ink-muted">Tekst pomocniczy <code>ink-muted</code></li>
+      <li class="sg-swatch sg-swatch--border">Obramowanie <code>border</code></li>
+      <li class="sg-swatch sg-swatch--accent">Akcent <code>accent</code></li>
+      <li class="sg-swatch sg-swatch--accent-soft">Akcent jasny <code>accent-soft</code></li>
+      <li class="sg-swatch sg-swatch--secondary">Pomocniczy <code>secondary</code></li>
+      <li class="sg-swatch sg-swatch--secondary-soft">Pomocniczy jasny <code>secondary-soft</code></li>
+      <li class="sg-swatch sg-swatch--danger">Błąd <code>danger</code></li>
+      <li class="sg-swatch sg-swatch--success">Sukces <code>success</code></li>
+      <li class="sg-swatch sg-swatch--warning">Ostrzeżenie <code>warning</code></li>
+      <li class="sg-swatch sg-swatch--info">Informacja <code>info</code></li>
+      <li class="sg-swatch sg-swatch--focus">Fokus <code>focus</code></li>
+    </ul>
+
+    <h3>Kontrast par kolorów (WCAG 2.1 AA)</h3>
+    <div class="table-wrap">
+      <table class="table" id="sg-contrast">
+        <caption>Każda para tekst/tło i obramowanie/tło używana przez komponenty</caption>
+        <thead>
+          <tr><th scope="col">Pierwszy plan</th><th scope="col">Tło</th><th scope="col">Użycie</th><th scope="col" class="num">Kontrast</th><th scope="col" class="num">Minimum</th><th scope="col">Wynik</th></tr>
+        </thead>
+        <tbody>
+          {% for row in contrast %}
+          <tr>
+            <td><code>{{ row.pair.foreground }}</code> {{ row.foreground }}</td>
+            <td><code>{{ row.pair.background }}</code> {{ row.background }}</td>
+            <td>{{ row.pair.usage }}</td>
+            <td class="num">{{ row.ratio|floatformat:2 }}:1</td>
+            <td class="num">{{ row.pair.minimum|floatformat:1 }}:1</td>
+            <td>{% if row.passes %}<span class="badge badge--success">spełnia</span>{% else %}<span class="badge badge--danger">za niski</span>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="sg-section sg-type" aria-labelledby="sg-type">
+    <h2 id="sg-type">Typografia</h2>
+    <p class="text-muted">Atkinson Hyperlegible Next: 400 i 700 w tekście, 800 w tytułach i największym stopniu. Skala 16, 18, 21, 24, 36, 48, 60 px.</p>
+    <p class="text-display">Teatr przyjedzie do szkoły</p>
+    <p class="text-muted">Nagłówek 1 (48 px, 800) to tytuł tej strony, nagłówek 2 (36 px) to tytuły sekcji.</p>
+    <h3>Nagłówek 3: Warsztaty ceramiczne dla klas 1–3</h3>
+    <h4>Nagłówek 4: Co obejmuje cena</h4>
+    <p>Tekst główny 18 px. Zespół przyjeżdża z własną sceną i nagłośnieniem, potrzebuje sali o szerokości co najmniej sześciu metrów i dostępu do gniazdka. Spektakl trwa 45 minut, po nim jest krótka rozmowa z dziećmi. Zażółć gęślą jaźń.</p>
+    <p class="text-small text-muted">Tekst mały 16 px: cena brutto, zawiera dojazd do 50 km.</p>
+    <p><a href="#sg-type">Link w tekście</a> i <strong>pogrubienie 700</strong>.</p>
+  </section>
+
+  <section class="sg-section" aria-labelledby="sg-buttons">
+    <h2 id="sg-buttons">Przyciski</h2>
+    <div class="sg-row">
+      <button type="button" class="button">Wyślij zapytanie</button>
+      <button type="button" class="button button--secondary">Zapisz szkic</button>
+      <button type="button" class="button button--text">Anuluj</button>
+      <button type="button" class="button button--danger">Usuń ofertę</button>
+    </div>
+    <div class="sg-row">
+      <button type="button" class="button button--sm">Mały</button>
+      <button type="button" class="button">Średni</button>
+      <button type="button" class="button button--lg">Duży</button>
+      <a class="button button--secondary" href="#sg-buttons">Link jako przycisk</a>
+    </div>
+    <div class="sg-row">
+      <button type="button" class="button" disabled>Wyłączony</button>
+      <button type="button" class="button button--secondary" disabled>Wyłączony drugorzędny</button>
+      <button type="button" class="button" aria-busy="true">Wysyłanie…</button>
+      <button type="button" class="button button--secondary" aria-busy="true">Zapisywanie…</button>
+    </div>
+  </section>
+
+  <section class="sg-section" aria-labelledby="sg-fields">
+    <h2 id="sg-fields">Pola formularzy</h2>
+    <div class="sg-cols">
+      <div>
+        <div class="field">
+          <label class="field__label" for="sg-name">Nazwa placówki</label>
+          <input class="input" id="sg-name" name="name" type="text" autocomplete="organization" value="Szkoła Podstawowa nr 3 w Lesznie">
+        </div>
+        <div class="field">
+          <label class="field__label" for="sg-children">Liczba dzieci</label>
+          <p class="field__hint" id="sg-children-hint">Wpisz przybliżoną liczbę, np. 60.</p>
+          <input class="input" id="sg-children" name="children" type="number" inputmode="numeric" autocomplete="off" aria-describedby="sg-children-hint">
+        </div>
+        <div class="field">
+          <label class="field__label" for="sg-email">E-mail kontaktowy</label>
+          <input class="input" id="sg-email" name="email" type="email" autocomplete="email" spellcheck="false" value="dyrekcja@" aria-invalid="true" aria-describedby="sg-email-error">
+          <p class="field__error" id="sg-email-error">Wpisz pełny adres e-mail, np. sekretariat@szkola.example.</p>
+        </div>
+        <div class="field">
+          <label class="field__label" for="sg-city">Miejscowość</label>
+          <input class="input" id="sg-city" name="city" type="text" autocomplete="address-level2" value="Wrocław" disabled>
+        </div>
+      </div>
+      <div>
+        <div class="field">
+          <label class="field__label" for="sg-region">Województwo</label>
+          <select class="select" id="sg-region" name="region" autocomplete="address-level1">
+            <option>dolnośląskie</option>
+            <option>wielkopolskie</option>
+            <option>mazowieckie</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field__label" for="sg-kind">Rodzaj wydarzenia</label>
+          <select class="select" id="sg-kind" name="kind" aria-invalid="true" aria-describedby="sg-kind-error">
+            <option value="">Wybierz…</option>
+            <option>spektakl</option>
+            <option>warsztaty</option>
+          </select>
+          <p class="field__error" id="sg-kind-error">Wybierz rodzaj wydarzenia.</p>
+        </div>
+        <div class="field">
+          <label class="field__label" for="sg-notes">Uwagi <span class="field__optional">(opcjonalnie)</span></label>
+          <p class="field__hint" id="sg-notes-hint">Np. sala gimnastyczna na parterze, dzwonek o 10:45.</p>
+          <textarea class="textarea" id="sg-notes" name="notes" autocomplete="off" aria-describedby="sg-notes-hint"></textarea>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sg-section" aria-labelledby="sg-choices">
+    <h2 id="sg-choices">Pola wyboru</h2>
+    <div class="sg-cols">
+      <fieldset class="choices">
+        <legend class="choices__legend">Dla kogo</legend>
+        <div class="choice"><input type="checkbox" id="sg-age-1" name="age" checked><label for="sg-age-1">Przedszkole</label></div>
+        <div class="choice"><input type="checkbox" id="sg-age-2" name="age"><label for="sg-age-2">Klasy 1–3</label></div>
+        <div class="choice"><input type="checkbox" id="sg-age-3" name="age" disabled><label for="sg-age-3">Liceum (niedostępne)</label></div>
+      </fieldset>
+      <fieldset class="choices">
+        <legend class="choices__legend">Termin</legend>
+        <div class="choice"><input type="radio" id="sg-date-1" name="date" checked><label for="sg-date-1">Konkretny dzień</label></div>
+        <div class="choice"><input type="radio" id="sg-date-2" name="date"><label for="sg-date-2">Zakres dat</label></div>
+        <div class="choice"><input type="radio" id="sg-date-3" name="date" disabled><label for="sg-date-3">Elastycznie (wyłączone)</label></div>
+      </fieldset>
+    </div>
+  </section>
+
+  <section class="sg-section" aria-labelledby="sg-cards">
+    <h2 id="sg-cards">Karty</h2>
+    <div class="grid">
+      <article class="card">
+        <h3 class="card__title">Teatr na Walizce</h3>
+        <p class="card__meta">Poznań, wielkopolskie</p>
+        <p>Spektakl o przyjaźni dla klas 1–3, 45 minut.</p>
+        <p><span class="badge badge--success">Zweryfikowany</span></p>
+      </article>
+      <article class="card card--muted">
+        <h3 class="card__title">Karta na tle wyróżnionym</h3>
+        <p class="card__meta">Podsumowanie zapytania</p>
+        <p>Termin 12 marca, 60 dzieci, sala gimnastyczna.</p>
+      </article>
+      <article class="card card--raised">
+        <h3 class="card__title">Karta uniesiona</h3>
+        <p class="card__meta">Tylko dla elementów nad stroną</p>
+        <p>Np. pasek wybranych artystów.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="sg-section" aria-labelledby="sg-alerts">
+    <h2 id="sg-alerts">Komunikaty</h2>
+    <div class="stack">
+      <div class="alert alert--info" role="note"><strong class="alert__title">Informacja</strong><p>Artysta odpowiada zwykle w ciągu dwóch dni roboczych.</p></div>
+      <div class="alert alert--success" role="status"><strong class="alert__title">Wysłano</strong><p>Zapytanie trafiło do trzech artystów.</p></div>
+      <div class="alert alert--warning" role="note"><strong class="alert__title">Uwaga</strong><p>Oferta jest ważna jeszcze tylko jutro.</p></div>
+      <div class="alert alert--error" role="alert"><strong class="alert__title">Nie wysłano</strong><p>Uzupełnij termin i liczbę dzieci, potem wyślij ponownie.</p></div>
+    </div>
+  </section>
+
+  <section class="sg-section" aria-labelledby="sg-badges">
+    <h2 id="sg-badges">Odznaki</h2>
+    <div class="sg-row">
+      <span class="badge">Szkic</span>
+      <span class="badge badge--accent">Nowe</span>
+      <span class="badge badge--secondary">Oferta wysłana</span>
+      <span class="badge badge--success">Zaakceptowane</span>
+      <span class="badge badge--warning">Wygasa jutro</span>
+      <span class="badge badge--danger">Odrzucone</span>
+    </div>
+  </section>
+
+  <section class="sg-section" aria-labelledby="sg-tables">
+    <h2 id="sg-tables">Tabele</h2>
+    <div class="table-wrap">
+      <table class="table">
+        <caption>Oferty dla zapytania z 12 marca</caption>
+        <thead>
+          <tr><th scope="col">Artysta</th><th scope="col">Termin</th><th scope="col" class="num">Cena brutto</th><th scope="col">Stan</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Teatr na Walizce</th><td>12.03.2027</td><td class="num">1 800 zł</td><td><span class="badge badge--secondary">Oferta wysłana</span></td></tr>
+          <tr><th scope="row">Kwartet Allegretto</th><td>13.03.2027</td><td class="num">2 400 zł</td><td><span class="badge badge--secondary">Oferta wysłana</span></td></tr>
+          <tr><th scope="row">Pracownia Eureka</th><td>–</td><td class="num">–</td><td><span class="badge">Odmowa</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="sg-section" aria-labelledby="sg-pagination">
+    <h2 id="sg-pagination">Paginacja</h2>
+    <nav class="pagination" aria-label="Strony wyników">
+      <ul class="pagination__list">
+        <li><a class="pagination__link" href="#sg-pagination">Poprzednia</a></li>
+        <li><a class="pagination__link" href="#sg-pagination">1</a></li>
+        <li><a class="pagination__link" href="#sg-pagination" aria-current="page">2</a></li>
+        <li><a class="pagination__link" href="#sg-pagination">3</a></li>
+        <li><span class="pagination__gap" aria-hidden="true">…</span></li>
+        <li><a class="pagination__link" href="#sg-pagination">9</a></li>
+        <li><a class="pagination__link" href="#sg-pagination">Następna</a></li>
+      </ul>
+    </nav>
+  </section>
+
+  <section class="sg-section" aria-labelledby="sg-empty">
+    <h2 id="sg-empty">Pusty stan</h2>
+    <div class="empty-state">
+      <h3 class="empty-state__title">Nie znaleźliśmy artystów dla tych filtrów</h3>
+      <p>Usuń filtr województwa albo wybierz szerszy przedział wieku.</p>
+      <a class="button button--secondary" href="#sg-empty">Wyczyść filtry</a>
+    </div>
+  </section>
+
+  <section class="sg-section" aria-labelledby="sg-steps">
+    <h2 id="sg-steps">Kroki kreatora</h2>
+    <ol class="steps" aria-label="Kroki zakładania profilu">
+      <li class="steps__item steps__item--done"><a href="#sg-steps">Dane podstawowe</a><span class="visually-hidden">(ukończony)</span></li>
+      <li class="steps__item steps__item--done"><a href="#sg-steps">Oferty</a><span class="visually-hidden">(ukończony)</span></li>
+      <li class="steps__item" aria-current="step">Materiały</li>
+      <li class="steps__item">Oświadczenia</li>
+      <li class="steps__item">Publikacja</li>
+    </ol>
+  </section>
+
+  <section class="sg-section" id="sg-breadcrumb" aria-labelledby="sg-breadcrumb-title">
+    <h2 id="sg-breadcrumb-title">Okruszki</h2>
+    <p>Pokazane na górze tej strony: lista uporządkowana w <code>nav</code>, ostatni element z <code>aria-current="page"</code>.</p>
+  </section>
+</div>
+{% endblock %}

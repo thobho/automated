@@ -32,5 +32,9 @@ MALWARE_SCANNER_FAKE_RESULT = "clean"
 CLAMD_HOST = ""
 CLAMD_SOCKET = ""
 
+# No service contact address in the footer: page tests assert that no "@" or e-mail at all is
+# on a public page (artist contact data, D9). The footer tests set it themselves.
+CONTACT_EMAIL = ""
+
 # Tests of the quality lab (test set) run with it on; tests of the switch turn it off.
 QUALITY_LAB_ENABLED = True

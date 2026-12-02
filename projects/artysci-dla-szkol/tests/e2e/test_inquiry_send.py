@@ -49,7 +49,7 @@ def test_tick_send_and_see_contacts(browser, base_url, data, shot_dir):
     day = (timezone.localdate() + timedelta(days=21)).isoformat()
     page = browser.new_context(viewport={"width": 360, "height": 740}).new_page()
     page.goto(f"{base_url}/logowanie/link/?t={data['token']}&next=/artysci/")
-    page.get_by_role("button").first.click()
+    page.locator("main").get_by_role("button").first.click()
     page.wait_for_load_state()
 
     assert page.goto(f"{base_url}/artysci/?q=Zespol{data['tag']}").status == 200

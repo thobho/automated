@@ -1,0 +1,43 @@
+/* Page layouts of the public screens (US-12.4): the content column, the centred card of login and
+   registration, and long text. Uses tokens.css only; components come from components.css. */
+
+/* The content column of a page: same width as the header bar. */
+.page { max-width: 72rem; margin-inline: auto; padding: var(--space-5) var(--space-4) var(--space-7); }
+.page > h1 { margin-top: var(--space-4); }
+.page__lead { font-size: var(--font-size-md); color: var(--color-ink-muted); }
+
+/* Login, code entry, registration, e-mail confirmation: one centred card. */
+.auth { max-width: 32rem; margin-inline: auto; padding: var(--space-6) var(--space-4) var(--space-7); }
+.auth--wide { max-width: 40rem; }
+.auth__card { padding: var(--space-5); border-radius: var(--radius-md); }
+.auth__card h1 { font-size: var(--font-size-xl); margin-bottom: var(--space-3); }
+.auth__card .field { max-width: none; }
+.auth__card .button { width: 100%; }
+.auth__card > p:not(.field__hint) { max-width: none; }
+.auth__alt { margin: var(--space-5) 0 0; padding-top: var(--space-4); border-top: 1px solid var(--color-border-subtle); max-width: none; }
+.auth__alt a { overflow-wrap: anywhere; }
+/* The six-digit code: large, spaced digits that are easy to check against the e-mail. */
+.input--code { text-align: center; font-size: var(--font-size-lg); letter-spacing: .35em; font-variant-numeric: tabular-nums; }
+.auth fieldset { min-width: 0; }
+.auth .choices { margin-bottom: var(--space-4); }
+.choice--top { align-items: flex-start; padding-block: var(--space-2); }
+.choice--top input { margin-top: .2rem; }
+.choice label { max-width: var(--measure); }
+
+@media (min-width: 48em) {
+  .auth { padding-top: var(--space-7); }
+  .auth__card { padding: var(--space-6); }
+}
+
+/* Long text (legal documents): a readable column, headings and paragraphs with room. */
+.prose { max-width: 44rem; margin-inline: auto; padding: var(--space-5) var(--space-4) var(--space-7); }
+.prose h1 { margin-bottom: var(--space-2); }
+.prose__meta { margin-bottom: var(--space-6); padding-bottom: var(--space-4); border-bottom: 1px solid var(--color-border-subtle); color: var(--color-ink-muted); }
+.prose p { line-height: 1.7; margin-bottom: var(--space-4); }
+.prose h2 { margin-top: var(--space-6); }
+.prose h3 { margin-top: var(--space-5); }
+
+/* 403 and 404: short, centred, with the way home. */
+.notfound { max-width: 36rem; margin-inline: auto; padding: var(--space-7) var(--space-4); }
+.notfound__code { margin: 0 0 var(--space-2); font-size: var(--font-size-display); font-weight: var(--font-weight-display); line-height: 1; color: var(--color-accent-edge); }
+.notfound .cluster { margin-top: var(--space-5); }

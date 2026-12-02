@@ -9,6 +9,18 @@ from . import services
 from .models import MAX_CHILDREN, BillingForm, DateKind, DeclineReason
 
 
+def style_widgets(form):
+    """Put the design-system classes on the widgets (US-12.6); radios are styled by the template."""
+    for field in form.fields.values():
+        widget = field.widget
+        if isinstance(widget, forms.RadioSelect):
+            continue
+        kind = "textarea" if isinstance(widget, forms.Textarea) else "input"
+        if isinstance(widget, forms.Select):
+            kind = "select"
+        widget.attrs["class"] = kind
+
+
 class InquiryForm(forms.Form):
     date_kind = forms.ChoiceField(
         label=_("Termin"),
@@ -71,6 +83,7 @@ class InquiryForm(forms.Form):
             ]
         self.error_messages_polish()
         self.fields["date_from"].widget.attrs["aria-describedby"] = "date-hint"
+        style_widgets(self)
 
     def full_clean(self):
         """After validation, point each field with an error at its message for screen readers
@@ -132,6 +145,7 @@ class _AnswerForm(forms.Form):
             field.error_messages["required"] = _("To pole jest wymagane.")
             field.error_messages["invalid"] = _("Wpisz poprawną wartość.")
             field.error_messages["invalid_choice"] = _("Wybierz jedną z opcji.")
+        style_widgets(self)
 
     def full_clean(self):
         super().full_clean()

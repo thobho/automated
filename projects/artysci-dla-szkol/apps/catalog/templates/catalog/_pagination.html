@@ -1,16 +1,20 @@
 {% load i18n catalog_tags %}
-<nav class="catalog-pagination" aria-label="{% translate 'Strony katalogu' %}">
-  {% if page.previous %}
-    <a href="{% page_url filters page.previous %}" rel="prev">{% translate "Poprzednia" %}</a>
-  {% endif %}
-  {% for number in page.numbers %}
-    {% if number == page.number %}
-      <span aria-current="page">{{ number }}</span>
-    {% else %}
-      <a href="{% page_url filters number %}">{{ number }}</a>
+<nav class="pagination" aria-label="{% translate 'Strony katalogu' %}">
+  <ul class="pagination__list">
+    {% if page.previous %}
+      <li><a class="pagination__link" href="{% page_url filters page.previous %}" rel="prev">{% translate "Poprzednia" %}</a></li>
     {% endif %}
-  {% endfor %}
-  {% if page.next %}
-    <a href="{% page_url filters page.next %}" rel="next">{% translate "Następna" %}</a>
-  {% endif %}
+    {% for number in page.numbers %}
+      <li>
+        {% if number == page.number %}
+          <a class="pagination__link" href="{% page_url filters number %}" aria-current="page">{{ number }}</a>
+        {% else %}
+          <a class="pagination__link" href="{% page_url filters number %}">{{ number }}</a>
+        {% endif %}
+      </li>
+    {% endfor %}
+    {% if page.next %}
+      <li><a class="pagination__link" href="{% page_url filters page.next %}" rel="next">{% translate "Następna" %}</a></li>
+    {% endif %}
+  </ul>
 </nav>
