@@ -31,3 +31,5 @@ SERVE_STATIC = True
 
 # Synthetic data only on pirx (D57): the quality lab (test set, US-11.2) is on here.
 QUALITY_LAB_ENABLED = env.bool("QUALITY_LAB_ENABLED", default=True)
+# Synthetic demo data (`manage.py seed`, E12/US-12.7) is on here too.
+DEMO_DATA_ENABLED = env.bool("DEMO_DATA_ENABLED", default=True)
