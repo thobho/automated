@@ -1121,6 +1121,18 @@ the visible text), `apps/catalog/tests/test_teaser.py`; browser: `tests/e2e/test
 1440 px, no overflow, main button above the fold at 1440 px, axe, menu anchors; screenshots
 `home-*.png`).
 
+## Public pages in the new look (US-12.4)
+
+Templates and CSS only; the views did not change. `static/core/pages.css` holds the page layouts:
+`.page` (content column), `.auth` + `.auth__card` (login, code entry, registration and "check your
+mailbox" as one centred card; fields use `.field`, `.field__error` with `aria-describedby`),
+`.prose` (legal texts, 44 rem column), `.notfound` (`templates/403.html`, new `templates/404.html`).
+The 404 page has no CSRF token on purpose: every 404 must look the same. The catalog
+(`static/catalog/catalog.css`) uses a `<details>` filter panel (open without JavaScript;
+`static/catalog/filters.js` folds it on a phone after a search), design-system buttons, fields and
+pagination, and the `empty-state` component with the path to notices. Browser check:
+`tests/e2e/test_public_pages.py` (360 and 1440 px: no overflow, axe, screenshots `public-*.png`).
+
 ## Page themes (US-3.2)
 
 Four themes, a closed list (`Theme` in `apps/profiles/themes.py`; slugs equal the `theme` enum of

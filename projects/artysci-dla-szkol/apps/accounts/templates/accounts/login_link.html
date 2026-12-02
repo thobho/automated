@@ -4,17 +4,24 @@
 {% block title %}{% translate "Logowanie" %} – {% translate "Artyści dla szkół" %}{% endblock %}
 
 {% block content %}
-  <h1>{% translate "Logowanie" %}</h1>
-  {% if valid %}
-    <p>{% translate "Naciśnij przycisk, aby zalogować się na tym urządzeniu." %}</p>
-    <form method="post" action="{% url 'accounts:login_link' %}">
-      {% csrf_token %}
-      <input type="hidden" name="t" value="{{ token }}">
-      <input type="hidden" name="next" value="{{ next }}">
-      <button type="submit">{% translate "Zaloguj" %}</button>
-    </form>
-  {% else %}
-    <p role="alert">{% translate "Ten link wygasł albo został już użyty." %}</p>
-    <p><a href="{% url 'accounts:login' %}">{% translate "Poproś o nowy link" %}</a></p>
-  {% endif %}
+  <div class="auth">
+    <div class="card card--raised auth__card">
+      <h1>{% translate "Logowanie" %}</h1>
+      {% if valid %}
+        <p>{% translate "Naciśnij przycisk, aby zalogować się na tym urządzeniu." %}</p>
+        <form method="post" action="{% url 'accounts:login_link' %}">
+          {% csrf_token %}
+          <input type="hidden" name="t" value="{{ token }}">
+          <input type="hidden" name="next" value="{{ next }}">
+          <button class="button button--lg" type="submit">{% translate "Zaloguj" %}</button>
+        </form>
+      {% else %}
+        <div class="alert alert--error" role="alert">
+          <strong class="alert__title">{% translate "Błąd" %}</strong>
+          <p>{% translate "Ten link wygasł albo został już użyty." %}</p>
+        </div>
+        <p class="auth__alt"><a href="{% url 'accounts:login' %}">{% translate "Poproś o nowy link" %}</a></p>
+      {% endif %}
+    </div>
+  </div>
 {% endblock %}
