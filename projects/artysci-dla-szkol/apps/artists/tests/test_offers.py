@@ -626,9 +626,9 @@ def test_seed_gives_one_artist_a_20_offer_repertoire_idempotently():
     first = list(services.offers_for(artist).values_list("title", "position", "price_pln"))
     assert len(first) == 20
     assert first[0][0] == "Spektakl testowy 01" and first[-1][0] == "Spektakl testowy 20"
-    assert Offer.objects.count() == 20
+    assert Offer.objects.filter(artist=artist).count() == 20
     assert services.offers_for(artist).filter(price_on_request=True).count() == 4
     call_command("seed")
     assert list(services.offers_for(artist).values_list("title", "position", "price_pln")) == first
-    assert Offer.objects.count() == 20
+    assert Offer.objects.filter(artist=artist).count() == 20
     assert not Offer.objects.exclude(poster_key="").exists()

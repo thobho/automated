@@ -9,7 +9,8 @@ pytestmark = pytest.mark.django_db
 
 def snapshot():
     return sorted(
-        (a.user.email, services.basics_of(a)) for a in Artist.objects.select_related("user")
+        (a.user.email, services.basics_of(a))
+        for a in Artist.objects.select_related("user").exclude(user__email__startswith="demo")
     )
 
 
@@ -21,7 +22,10 @@ def test_seed_fills_basics_except_one_and_is_idempotent():
     assert snapshot() == first
     assert (ArtistVoivodeship.objects.count(), ArtistAudience.objects.count()) == rows
 
-    complete = {a.user.email: services.basics_complete(a) for a in Artist.objects.all()}
+    complete = {
+        a.user.email: services.basics_complete(a)
+        for a in Artist.objects.exclude(user__email__startswith="demo")
+    }
     assert len(complete) == 10
     assert complete.pop("artysta10@example.invalid") is False
     assert all(complete.values())

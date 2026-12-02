@@ -308,3 +308,6 @@ SAFE_FETCH_ALLOW_LOOPBACK = env.bool("SAFE_FETCH_ALLOW_LOOPBACK", default=False)
 # test-set commands run only where this is on (dev, test, pirx). Off everywhere else, so test
 # artists never appear in production.
 QUALITY_LAB_ENABLED = env.bool("QUALITY_LAB_ENABLED", default=False)
+# Demo data (`manage.py seed`, E12/US-12.7): synthetic artists only, so the seed command refuses
+# to run where this is off (production). On in dev, test and the pirx dev instance.
+DEMO_DATA_ENABLED = env.bool("DEMO_DATA_ENABLED", default=False)

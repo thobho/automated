@@ -30,15 +30,34 @@ print(json.dumps({
     "hosts": settings.ALLOWED_HOSTS,
     "debug": settings.DEBUG,
     "site_url": settings.SITE_URL,
+    "demo_data": settings.DEMO_DATA_ENABLED,
     "static_view": resolve("/static/css/x.css").func.__name__,
 }))
 """
 
+PROD_ENV = {
+    **ENV,
+    "DJANGO_SETTINGS_MODULE": "config.settings.prod",
+    "SITE_URL": "https://artysci.example.invalid",
+}
 
-def _run(extra_env):
-    env = {
+DEMO_SCRIPT = """
+import json
+import django
+from django.conf import settings
+django.setup()
+print(json.dumps({"demo_data": settings.DEMO_DATA_ENABLED}))
+"""
+
+
+def _clean_env():
+    return {
         k: v for k, v in os.environ.items() if not k.startswith(("DJANGO_", "DATABASE_", "SITE_"))
     }
+
+
+def _run(extra_env):
+    env = _clean_env()
     env.update(ENV)
     env.update(extra_env)
     return subprocess.run(  # noqa: S603
@@ -70,6 +89,36 @@ def test_pirx_site_url_defaults_to_the_lan_address_and_env_wins():
         assert result.returncode == 0, result.stderr
         assert json.loads(result.stdout.strip().splitlines()[-1])["site_url"] == expected
     assert _run({"SITE_URL": " "}).returncode != 0  # set but empty: fail fast
+
+
+def test_demo_data_is_on_pirx_and_off_in_prod():
+    pirx = _run({})
+    assert json.loads(pirx.stdout.strip().splitlines()[-1])["demo_data"] is True
+    env = _clean_env()
+    env.update(PROD_ENV)
+    prod = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", DEMO_SCRIPT],
+        cwd=PROJECT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert prod.returncode == 0, prod.stderr
+    assert json.loads(prod.stdout.strip().splitlines()[-1])["demo_data"] is False
+
+
+def test_prod_seed_refuses_before_creating_anything():
+    env = _clean_env()
+    env.update(PROD_ENV)
+    result = subprocess.run(  # noqa: S603
+        [sys.executable, "manage.py", "seed", "--skip-checks"],
+        cwd=PROJECT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode != 0
+    assert "DEMO_DATA_ENABLED" in result.stderr
 
 
 def test_pirx_still_requires_the_secret_key():
