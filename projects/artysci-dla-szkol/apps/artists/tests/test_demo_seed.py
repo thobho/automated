@@ -152,6 +152,41 @@ def test_seed_publishes_without_queueing_an_e_mail():
     assert not OutboxEmail.objects.filter(kind="profile_published").exists()
 
 
+def test_seed_does_not_republish_a_withdrawn_demo_artist():
+    from apps.profiles import publication
+
+    call_command("seed")
+    artist = demo_artists()[0]
+    publication.withdraw(artist)
+    first = _snapshot()
+    call_command("seed")
+    artist.refresh_from_db()
+    assert artist.publication_status == PublicationStatus.WITHDRAWN
+    assert not CatalogEntry.objects.filter(artist=artist).exists()
+    assert _snapshot() == first
+
+
+def test_demo_artists_alone_leave_terms_and_privacy_and_other_users_alone():
+    """`seed_demo_artists()` (what the browser test seeds into the shared database) publishes no
+    terms or privacy version, so a user who accepted them is not sent to re-acceptance."""
+    from apps.trust import services as trust
+    from apps.trust.models import LegalDocument
+
+    for kind in (LegalDocument.Kind.TERMS, LegalDocument.Kind.PRIVACY):
+        trust.publish(kind, "Treść testowa", material=True)
+    for kind in (LegalDocument.Kind.CHILD_PROTECTION, LegalDocument.Kind.MATERIAL_RIGHTS):
+        trust.publish(kind, "Treść testowa", material=False)
+    user = get_user_model().objects.create_user(email="inny@example.invalid")
+    trust.record_acceptance(user, [LegalDocument.Kind.TERMS, LegalDocument.Kind.PRIVACY])
+    documents = LegalDocument.objects.count()
+
+    assert demo.seed_demo_artists() == demo.DEMO_COUNT
+    assert LegalDocument.objects.count() == documents
+    assert trust.pending_acceptances(user) == []
+    assert len(demo.demo_artists()) == demo.DEMO_COUNT
+    assert all(a.publication_status == PublicationStatus.PUBLISHED for a in demo.demo_artists())
+
+
 def test_each_demo_artist_has_a_person_free_poster():
     call_command("seed")
     for artist in demo_artists():
