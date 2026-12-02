@@ -130,3 +130,43 @@ def test_inquiry_form_and_its_errors(browser, base_url, form_data, shot_dir, wid
     error_box = error.bounding_box()
     assert 0 <= error_box["y"] - (field_box["y"] + field_box["height"]) < 60
     _check(page, width, shot_dir, "form-errors")
+
+
+@pytest.mark.parametrize("width", WIDTHS)
+def test_draft_summary_and_email_change_pages(
+    browser, base_url, form_data, shot_dir, width, django_db_blocker
+):
+    from apps.accounts.models import User
+    from apps.artists.models import Artist
+    from apps.inquiries import services
+    from apps.institutions.services import member_for
+
+    with django_db_blocker.unblock():
+        member = member_for(User.objects.get(pk=form_data["user_id"]))
+        artist = Artist.objects.get(slug=form_data["slug"])
+        draft = services.save_draft(
+            member,
+            artist,
+            {
+                "date_kind": "flexible",
+                "place": "Aula Szkoły Podstawowej",
+                "children_count": 25,
+                "notes": "Zapytanie robocze do sprawdzenia.",
+            },
+        )
+    page = _login(browser, base_url, form_data["token"], f"/zapytania/{draft.pk}/", width)
+    assert page.locator("main form button[type=submit]").count() >= 1
+    _check(page, width, shot_dir, "summary")
+
+    page.goto(f"{base_url}/konto/")
+    page.get_by_label("Nowy adres e-mail").fill("nowy-adres@example.invalid")
+    page.get_by_role("button", name="Zmień adres").click()
+    page.wait_for_load_state()
+    assert page.locator("#id_change_code").is_visible()
+    _check(page, width, shot_dir, "email-change-sent")
+
+    page.locator("#id_change_code").fill("000000")
+    page.get_by_role("button", name="Potwierdź nowy adres").click()
+    page.wait_for_load_state()
+    assert page.locator("#change-code-error").is_visible()
+    _check(page, width, shot_dir, "email-change-code-error")
