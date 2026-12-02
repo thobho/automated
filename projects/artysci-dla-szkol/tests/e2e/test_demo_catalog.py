@@ -78,6 +78,8 @@ def test_demo_artists_are_in_the_catalog_with_generated_images(
     page = context.new_page()
     names = set(demo_artists.values())
     found = {}
+    loaded = {}
+    first_card = None
 
     for number in range(1, 11):
         response = page.goto(f"{base_url}/artysci/?strona={number}")
@@ -89,16 +91,31 @@ def test_demo_artists_are_in_the_catalog_with_generated_images(
             if name in names:
                 photo = card.locator("img.catalog-card__photo")
                 found[name] = photo.get_attribute("alt") or ""
+                # The cards load lazily: scroll to it and check that the poster really decodes.
+                loaded[name] = _image_loads(photo)
+                if first_card is None:
+                    card.screenshot(path=str(shot_dir / "catalog-demo-card.png"))
+                    first_card = name
         if not page.get_by_role("link", name="Następna").count():
             break
 
     assert found.keys() == names
     assert all(alt.strip() for alt in found.values())
+    assert all(loaded.values()), [name for name, ok in loaded.items() if not ok]
     assert page.locator("[style]").count() == 0
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     violations = Axe().run(page).response["violations"]
     assert not [v for v in violations if v["impact"] in ("critical", "serious")]
 
+    # Full page with every lazy image loaded, so the screenshot shows the posters.
     page.goto(base_url + "/artysci/")
-    page.wait_for_load_state()
+    for photo in page.locator("img.catalog-card__photo").all():
+        _image_loads(photo)
     page.screenshot(path=str(shot_dir / "catalog-demo.png"), full_page=True)
+    context.close()
+
+
+def _image_loads(photo) -> bool:
+    photo.scroll_into_view_if_needed()
+    photo.page.wait_for_function("img => img.complete", arg=photo.element_handle())
+    return photo.evaluate("img => img.naturalWidth > 0")
