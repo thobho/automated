@@ -59,7 +59,7 @@ def data(django_db_blocker):
 def _login(browser, base_url, token, next_path):
     page = browser.new_context(viewport={"width": 360, "height": 740}).new_page()
     page.goto(f"{base_url}/logowanie/link/?t={token}&next={next_path}")
-    page.get_by_role("button").first.click()
+    page.locator("main").get_by_role("button").first.click()
     page.wait_for_load_state()
     return page
 
