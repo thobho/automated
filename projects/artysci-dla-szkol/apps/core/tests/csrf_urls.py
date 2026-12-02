@@ -15,6 +15,7 @@ def echo(request):
 urlpatterns = [
     path("", HomeView.as_view()),
     path("echo", echo),
+    path("", include("apps.core.urls")),  # base.html links home (the wordmark)
     path("", include("apps.trust.urls")),  # base.html links the legal pages
     path("", include("apps.accounts.urls")),  # ... and login / logout
     path("", include("apps.artists.urls")),  # the home page links both registrations

@@ -36,6 +36,9 @@ PAIRS: tuple[Pair, ...] = (
     Pair("secondary-hover", "bg", TEXT, "link po najechaniu"),
     Pair("secondary", "secondary-soft", TEXT, "odznaka, przycisk po najechaniu"),
     Pair("secondary-hover", "secondary-soft", TEXT, "przycisk drugorzędny po najechaniu"),
+    Pair("secondary", "surface", TEXT, "linki w stopce"),
+    Pair("secondary-hover", "surface", TEXT, "link w stopce po najechaniu"),
+    Pair("bg", "ink", TEXT, "link „Przejdź do treści”"),
     Pair("on-accent", "accent", TEXT, "przycisk główny"),
     Pair("on-accent", "accent-hover", TEXT, "przycisk główny po najechaniu"),
     Pair("ink", "accent-soft", TEXT, "odznaka z akcentem, inicjał na karcie katalogu"),
@@ -56,7 +59,7 @@ PAIRS: tuple[Pair, ...] = (
     Pair("border", "bg", LARGE, "obramowanie pól i paginacji"),
     Pair("border", "surface", LARGE, "obramowanie pustego stanu"),
     Pair("danger", "bg", LARGE, "obramowanie błędnego pola"),
-    Pair("accent-edge", "bg", LARGE, "obramowanie bieżącego kroku"),
+    Pair("accent-edge", "bg", LARGE, "obramowanie bieżącego kroku, bieżąca pozycja menu"),
     Pair("focus", "bg", LARGE, "obwódka fokusu"),
     Pair("focus", "surface", LARGE, "obwódka fokusu na tle wyróżnionym"),
 )

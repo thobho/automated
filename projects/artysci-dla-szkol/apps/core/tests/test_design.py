@@ -146,22 +146,29 @@ class _Links(HTMLParser):
             self.styled.append(tag)
 
 
-DESIGN_SHEETS = ["/static/core/tokens.css", "/static/core/base.css", "/static/core/components.css"]
+SHELL_SHEETS = ["/static/core/tokens.css", "/static/core/shell.css"]
+DESIGN_SHEETS = [*SHELL_SHEETS, "/static/core/base.css", "/static/core/components.css"]
 
 
 @pytest.mark.django_db
-def test_base_links_the_three_stylesheets_in_order(client):
+def test_base_links_the_design_stylesheets_in_order(client):
     links = _Links(client.get("/").content.decode())
-    assert links.stylesheets[:3] == DESIGN_SHEETS
+    assert links.stylesheets[:4] == DESIGN_SHEETS
 
 
-def test_artist_page_does_not_load_the_design_system():
+def test_artist_page_gets_only_the_site_shell_from_the_design_system():
+    """The artist page keeps its own themes (T33); it shares only the header and footer
+    (US-12.2)."""
     from apps.profiles.tests.test_page import full_content
 
     html = render_to_string("profiles/page.html", {"content": full_content()})
     links = _Links(html)
-    assert links.stylesheets == ["/static/profiles/themes.css", "/static/profiles/page.css"]
-    assert "atkinson" not in html
+    assert links.stylesheets == [
+        *SHELL_SHEETS,
+        "/static/profiles/themes.css",
+        "/static/profiles/page.css",
+    ]
+    assert "atkinson" not in html  # no font preload there: the shell's font loads only if used
 
 
 # --- component page -------------------------------------------------------------------------
