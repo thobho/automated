@@ -72,10 +72,20 @@ def parse_roadmap(text):
     return stories
 
 
+def answered_decision(issue):
+    """A closed `Decision needed: ...` issue: the owner (or the operator's default after 24 h) answered it,
+    so its story is ready to plan again (the answers are in its comments)."""
+    return (str(issue.get("state", "OPEN")).upper() != "OPEN"
+            and (issue.get("title") or "").lower().startswith("decision needed"))
+
+
 def planned_ids(issues):
-    """Story ids named on `Story:` lines of any issue body, open or closed."""
+    """Story ids named on `Story:` lines of any issue body, open or closed, except answered decision
+    issues: a story whose only `Story:` line is on a closed decision issue is planned again."""
     found = set()
     for issue in issues:
+        if answered_decision(issue):
+            continue
         for line in STORY_LINE.findall(issue.get("body") or ""):
             found |= {x.upper() for x in STORY_ID.findall(line)}
     return found
@@ -201,7 +211,7 @@ def main():
         state["last_plan_ts"] = time.time()
         write_state(state)
         return
-    issues = gh_json(["issue", "list", "--state", "all", "--limit", "500", "--json", "number,state,body,labels"])
+    issues = gh_json(["issue", "list", "--state", "all", "--limit", "500", "--json", "number,state,title,body,labels"])
     roadmaps = load_roadmaps(root)
     planned = planned_ids(issues)
     result = None
