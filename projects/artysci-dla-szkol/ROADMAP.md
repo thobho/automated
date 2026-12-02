@@ -61,6 +61,16 @@
 - US-11.7: Error catalog turned into rules and regression cases (depends: US-11.3a)
 - US-3.8: Page quality standard enforced before publication is offered (depends: US-11.3b)
 
+## M1b Look and first impression (pirx, D142: before the rest of M2)
+- US-12.1: Design system: tokens, type scale with a local font, components, dev-only component page, WCAG AA contrast test (D142, D11)
+- US-12.2: Site shell: header with wordmark and menu, mobile menu, skip link, footer, messages (depends: US-12.1)
+- US-12.3: Home page for schools and artists (depends: US-12.2)
+- US-12.4: Public pages in the new look: catalog, login and code, registration, legal pages, 403/404 (depends: US-12.2)
+- US-12.5: Artist wizard and panel in the new look (depends: US-12.2)
+- US-12.6: Institution pages and inquiries in the new look (depends: US-12.2)
+- US-12.7: Demo data: realistic synthetic artists with published pages and person-free images (depends: US-2.8)
+- US-12.8: Visual gate: screenshots of key pages at 360 and 1440 px on every template or style PR (depends: US-12.2)
+
 ## M2 School finds and asks (pirx)
 - US-4.6: Closed dictionaries managed by the admin (D17) (depends: US-1.5)
 - US-4.1: Catalog list and cards (D15) (depends: US-2.8, US-4.6)
