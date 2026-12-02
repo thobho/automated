@@ -1,0 +1,91 @@
+/* Home page (US-12.3). Tokens only (tokens.css); no raw colours. Left-aligned text, one bold
+   moment (the note pinned to the notice board in the hero), the rest quiet. From 360 px. */
+
+/* Hero: the school's question in display type, the two actions, and a pinned note of examples. */
+.home-hero { padding-block: var(--space-7) var(--space-7); border-bottom: 1px solid var(--color-border-subtle); }
+.home-hero__inner { display: grid; gap: var(--space-6); align-items: center; }
+.home-hero__title {
+  font-size: var(--font-size-display); line-height: 1.05; letter-spacing: -.02em;
+  max-width: 18em; margin-bottom: var(--space-5);
+}
+.home-hero__lead { font-size: var(--font-size-md); color: var(--color-ink-muted); max-width: 34em; margin-bottom: var(--space-6); }
+.home-hero__actions { gap: var(--space-3) var(--space-4); }
+
+/* The pinned note: white paper on the surface tone, a strip of sunflower tape across the top
+   edge, tilted a little like a note on a cork board. Static: no motion. */
+.home-note {
+  position: relative; justify-self: start; max-width: 24rem;
+  padding: var(--space-6) var(--space-5) var(--space-5);
+  background: var(--color-bg); border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm); box-shadow: var(--shadow-raised);
+  transform: rotate(-1.5deg);
+}
+.home-note::before {
+  content: ""; position: absolute; top: calc(-1 * var(--space-3)); left: 50%;
+  width: 6rem; height: var(--space-5); transform: translateX(-50%) rotate(2deg);
+  background: var(--color-accent); opacity: .85; border-radius: 2px;
+}
+.home-note__title { font-weight: var(--font-weight-bold); margin-bottom: var(--space-3); }
+.home-note__list { margin: 0; padding-left: var(--space-5); }
+.home-note__list li + li { margin-top: var(--space-2); }
+
+/* Schools and artists: two columns from 60em, each marked by a bar in its own colour. */
+.home-audiences { display: grid; gap: var(--space-7); padding-block: var(--space-8); }
+.home-audience { padding-left: var(--space-5); border-left: 4px solid var(--color-secondary); }
+.home-audience--artists { border-left-color: var(--color-accent-edge); }
+.home-audience > :last-child { margin-bottom: 0; }
+.home-benefits { list-style: none; margin: 0 0 var(--space-5); padding: 0; }
+.home-benefits li + li { margin-top: var(--space-5); }
+.home-benefits__title { font-size: var(--font-size-md); margin-bottom: var(--space-1); }
+.home-benefits p { margin: 0; }
+
+/* How it works: a real sequence. Big numerals with the wordmark's sunflower bar under them. */
+.home-band { background: var(--color-surface); padding-block: var(--space-8); }
+.home-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-6); counter-reset: home-step; }
+.home-steps__item { counter-increment: home-step; }
+.home-steps__item::before {
+  content: counter(home-step); display: inline-block; margin-bottom: var(--space-3);
+  font-size: var(--font-size-2xl); font-weight: var(--font-weight-display); line-height: 1;
+  padding-bottom: .05em;
+  background: linear-gradient(var(--color-accent), var(--color-accent)) left bottom / 100% .3em no-repeat;
+}
+.home-steps__title { font-size: var(--font-size-lg); margin-bottom: var(--space-2); }
+.home-steps__item p { margin: 0; }
+
+/* Teaser of the catalog: up to six artists. */
+.home-teaser { padding-block: var(--space-8) var(--space-6); }
+.home-artists {
+  list-style: none; margin: 0 0 var(--space-5); padding: 0;
+  display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+}
+.home-artist {
+  display: flex; flex-direction: column; overflow: hidden;
+  border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-bg);
+}
+.home-artist__photo { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.home-artist__initial {
+  display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 3;
+  background: var(--color-surface); color: var(--color-secondary);
+  font-size: var(--font-size-display); font-weight: var(--font-weight-display);
+}
+.home-artist__body { padding: var(--space-4); }
+.home-artist__body > :last-child { margin-bottom: 0; }
+.home-artist__name { font-size: var(--font-size-md); margin-bottom: var(--space-2); overflow-wrap: anywhere; }
+.home-artist__name a { color: var(--color-ink); }
+.home-artist__name a:hover { color: var(--color-secondary-hover); }
+.home-artist__meta { margin-bottom: var(--space-1); color: var(--color-ink-muted); font-size: var(--font-size-sm); }
+
+/* What the service verification means (D31). */
+.home-trust { padding-block: var(--space-6) var(--space-8); }
+.home-trust > * { max-width: 44rem; }
+
+@media (min-width: 48em) {
+  .home-steps { grid-template-columns: repeat(3, 1fr); }
+}
+
+@media (min-width: 60em) {
+  .home-hero { padding-block: var(--space-8); }
+  .home-hero__inner { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: var(--space-8); }
+  .home-note { justify-self: end; }
+  .home-audiences { grid-template-columns: 1fr 1fr; gap: var(--space-8); }
+}
