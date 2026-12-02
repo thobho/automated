@@ -4,7 +4,9 @@
 {% block title %}{% translate "Nie można wysłać zapytania" %} – {% translate "Artyści dla szkół" %}{% endblock %}
 
 {% block content %}
+<div class="page page--narrow">
   <h1>{% translate "Nie można wysłać zapytania" %}</h1>
-  <p role="alert">{{ message }}</p>
-  <p><a href="{% url 'catalog:list' %}">{% translate "Wróć do katalogu artystów" %}</a></p>
+  <p class="alert alert--error" role="alert">{{ message }}</p>
+  <p><a class="button button--secondary" href="{% url 'catalog:list' %}">{% translate "Wróć do katalogu artystów" %}</a></p>
+</div>
 {% endblock %}

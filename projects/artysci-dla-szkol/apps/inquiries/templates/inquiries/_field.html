@@ -1,14 +1,14 @@
 {% comment %}One form field with its label and error. Expects `field`; radio groups use a fieldset.{% endcomment %}
 {% if field.field.widget.input_type == "radio" %}
-  <fieldset>
-    <legend>{{ field.label }}</legend>
-    {{ field }}
-    {% if field.errors %}<p id="{{ field.form.prefix }}-{{ field.name }}-error" class="field-error" role="alert">{{ field.errors.0 }}</p>{% endif %}
+  <fieldset class="choices field">
+    <legend class="choices__legend">{{ field.label }}</legend>
+    <div class="radio-group">{{ field }}</div>
+    {% if field.errors %}<p id="{{ field.form.prefix }}-{{ field.name }}-error" class="field__error field-error" role="alert">{{ field.errors.0 }}</p>{% endif %}
   </fieldset>
 {% else %}
-  <p>
-    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+  <div class="field">
+    <label class="field__label" for="{{ field.id_for_label }}">{{ field.label }}</label>
     {{ field }}
-  </p>
-  {% if field.errors %}<p id="{{ field.form.prefix }}-{{ field.name }}-error" class="field-error" role="alert">{{ field.errors.0 }}</p>{% endif %}
+    {% if field.errors %}<p id="{{ field.form.prefix }}-{{ field.name }}-error" class="field__error field-error" role="alert">{{ field.errors.0 }}</p>{% endif %}
+  </div>
 {% endif %}

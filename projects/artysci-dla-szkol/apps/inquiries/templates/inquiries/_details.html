@@ -1,5 +1,5 @@
 {% load i18n %}
-<dl>
+<dl class="facts">
   {% if artists %}
     <dt>{% translate "Artysta" %}</dt>
     <dd>{% for artist in artists %}{{ artist.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd>

@@ -1,24 +1,26 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n static %}
 
 {% block title %}{% translate "Zapytanie od placówki" %} – {% translate "Artyści dla szkół" %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'inquiries/inquiries.css' %}">{% endblock %}
 
 {% block content %}
-  <p><a href="{% url 'inquiries:inbox' %}">{% translate "← Wszystkie zapytania" %}</a></p>
+<div class="page page--narrow">
+  <a class="back-link" href="{% url 'inquiries:inbox' %}">{% translate "← Wszystkie zapytania" %}</a>
   <h1>{% translate "Zapytanie od placówki" %}</h1>
-  <p>{{ institution.name }}, {{ institution.locality }}</p>
-  <p id="verification">{% if institution.verification_status == "verified" %}{% translate "Placówka zweryfikowana" %}{% else %}{% translate "Placówka niezweryfikowana" %}{% endif %}</p>
+  <p class="page__lead">{{ institution.name }}, {{ institution.locality }}</p>
+  <p id="verification"><span class="badge {% if institution.verification_status == 'verified' %}badge--success{% endif %}">{% if institution.verification_status == "verified" %}{% translate "Placówka zweryfikowana" %}{% else %}{% translate "Placówka niezweryfikowana" %}{% endif %}</span></p>
   <p id="recipient-status">{% translate "Status" %}: {{ recipient.get_status_display }}</p>
   <p id="recipient-count">{% blocktranslate count n=artist_count %}To zapytanie dostałeś tylko Ty.{% plural %}To samo zapytanie dostało {{ n }} artystów (w tym Ty).{% endblocktranslate %}</p>
   {% include "inquiries/_details.html" %}
 
-  {% if performance_link %}<p><a href="{% url 'inquiries:performance' inquiry.pk %}" id="performance-link">{% translate "Czy występ się odbył?" %}</a></p>{% endif %}
+  {% if performance_link %}<p><a class="button button--secondary" href="{% url 'inquiries:performance' inquiry.pk %}" id="performance-link">{% translate "Czy występ się odbył?" %}</a></p>{% endif %}
 
   {% if contact %}
-    <section aria-labelledby="contact-heading" id="institution-contact">
+    <section class="section card card--muted" aria-labelledby="contact-heading" id="institution-contact">
       <h2 id="contact-heading">{% translate "Kontakt do placówki" %}</h2>
       <p>{% translate "Placówka zaakceptowała Twoją ofertę jako wstępną rezerwację. Umowę, fakturę lub rachunek i płatność ustalacie z placówką poza serwisem." %}</p>
-      <dl>
+      <dl class="facts">
         <dt>{% translate "Placówka" %}</dt><dd>{{ contact.name }}, {{ contact.locality }}</dd>
         <dt>{% translate "Miejsce występu" %}</dt><dd>{{ contact.place }}</dd>
         <dt>{% translate "E-mail" %}</dt><dd><a href="mailto:{{ contact.email }}">{{ contact.email }}</a></dd>
@@ -27,32 +29,37 @@
   {% endif %}
 
   {% if can_answer %}
-    <h2>{% translate "Twoja odpowiedź" %}</h2>
-    <p>{% translate "Odpowiedź możesz wysłać tylko raz i nie można jej później zmienić. Podaj cenę brutto, czyli kwotę, którą zapłaci placówka." %}</p>
+    <section class="section">
+      <h2>{% translate "Twoja odpowiedź" %}</h2>
+      <p>{% translate "Odpowiedź możesz wysłać tylko raz i nie można jej później zmienić. Podaj cenę brutto, czyli kwotę, którą zapłaci placówka." %}</p>
+    </section>
 
-    <section aria-labelledby="offer-heading">
+    <section class="section card" aria-labelledby="offer-heading">
       <h3 id="offer-heading">{% translate "Wyślij ofertę" %}</h3>
-      {% if offer_form.errors %}<p id="offer-form-error" role="alert">{% translate "Popraw zaznaczone pola i spróbuj ponownie." %}</p>{% endif %}
+      {% if offer_form.errors %}<p class="alert alert--error" id="offer-form-error" role="alert">{% translate "Popraw zaznaczone pola i spróbuj ponownie." %}</p>{% endif %}
       <form method="post" action="{% url 'inquiries:offer' inquiry.pk %}" id="offer-form" novalidate>
         {% csrf_token %}
         {% for field in offer_form %}{% include "inquiries/_field.html" %}{% endfor %}
-        <button type="submit">{% translate "Wyślij ofertę" %}</button>
+        <button class="button" type="submit">{% translate "Wyślij ofertę" %}</button>
       </form>
     </section>
 
-    <section aria-labelledby="decline-heading">
+    <section class="section card" aria-labelledby="decline-heading">
       <h3 id="decline-heading">{% translate "Odmów" %}</h3>
-      {% if decline_form.errors %}<p id="decline-form-error" role="alert">{% translate "Popraw zaznaczone pola i spróbuj ponownie." %}</p>{% endif %}
+      {% if decline_form.errors %}<p class="alert alert--error" id="decline-form-error" role="alert">{% translate "Popraw zaznaczone pola i spróbuj ponownie." %}</p>{% endif %}
       <form method="post" action="{% url 'inquiries:decline' inquiry.pk %}" id="decline-form" novalidate>
         {% csrf_token %}
         {% for field in decline_form %}{% include "inquiries/_field.html" %}{% endfor %}
-        <button type="submit">{% translate "Odmów realizacji" %}</button>
+        <button class="button button--secondary" type="submit">{% translate "Odmów realizacji" %}</button>
       </form>
     </section>
   {% elif offer_answer or decline_answer %}
-    <h2>{% translate "Twoja odpowiedź" %}</h2>
-    <div id="my-answer">
-      {% include "inquiries/_answer.html" with offer=offer_answer decline=decline_answer %}
-    </div>
+    <section class="section">
+      <h2>{% translate "Twoja odpowiedź" %}</h2>
+      <div id="my-answer">
+        {% include "inquiries/_answer.html" with offer=offer_answer decline=decline_answer %}
+      </div>
+    </section>
   {% endif %}
+</div>
 {% endblock %}

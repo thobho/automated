@@ -1,0 +1,38 @@
+/* Inquiry screens (US-12.6): form sections, facts lists, inquiry rows, answers.
+   Only tokens.css values; components (.field, .button, .card, .badge, .alert) come from components.css. */
+.page--narrow { max-width: 44rem; }
+.form-section { border: 0; margin: 0 0 var(--space-6); padding: 0; min-width: 0; }
+.form-section > h2, .form-section > legend { font-size: var(--font-size-lg); padding: 0; margin: 0 0 var(--space-3); font-weight: var(--font-weight-bold); }
+.form-section .field { max-width: none; }
+.form-row { display: grid; gap: 0 var(--space-4); }
+@media (min-width: 40em) { .form-row { grid-template-columns: 1fr 1fr; } }
+.radio-group > div { display: flex; flex-direction: column; }
+.radio-group label { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-height); }
+.radio-group input { width: 1.375rem; height: 1.375rem; margin: 0; flex: none; accent-color: var(--color-secondary); }
+.form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin-top: var(--space-5); }
+.required-note { font-size: var(--font-size-sm); color: var(--color-ink-muted); }
+.req { color: var(--color-danger); }
+
+/* A list of facts: term above value on a phone, side by side from 40em. */
+.facts { margin: 0 0 var(--space-5); display: grid; gap: var(--space-1) var(--space-5); }
+.facts dt { font-weight: var(--font-weight-bold); }
+.facts dd { margin: 0 0 var(--space-3); overflow-wrap: anywhere; }
+@media (min-width: 40em) {
+  .facts { grid-template-columns: minmax(9rem, 14rem) 1fr; }
+  .facts dd { margin: 0 0 var(--space-2); }
+}
+
+.inquiry-list { list-style: none; margin: 0 0 var(--space-5); padding: 0; display: grid; gap: var(--space-4); }
+.inquiry-row.unread { border-left: 6px solid var(--color-accent-edge); }
+.inquiry-row h2 { font-size: var(--font-size-lg); margin: 0; }
+.inquiry-row .facts { margin: 0; }
+.filter-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); margin-bottom: var(--space-5); }
+.filter-bar .field { margin: 0; min-width: 12rem; }
+.back-link { display: inline-block; margin-bottom: var(--space-2); }
+.section { margin-top: var(--space-6); }
+.section > h2 { font-size: var(--font-size-lg); }
+.contact-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.contact-list a { overflow-wrap: anywhere; }
+.answer-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
+.inline-form { display: inline; }
+.danger-zone { margin-top: var(--space-6); }
