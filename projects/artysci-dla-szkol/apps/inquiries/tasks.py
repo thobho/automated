@@ -1,8 +1,15 @@
 from procrastinate.contrib.django import app
 
-from apps.core.jobs import QUEUE_DEFAULT
+from apps.core.jobs import QUEUE_DEFAULT, QUEUE_EMAIL, default_retry
 
-from . import lifecycle
+from . import lifecycle, services
+
+
+@app.task(name="inquiries.send_thread_digest", queue=QUEUE_EMAIL, retry=default_retry(3))
+def send_thread_digest(recipient_id: int, user_id: int, first_message_id: int) -> None:
+    """End of a 15-minute thread window (D27): one e-mail for the messages that came in after the
+    first one. Only ids are job arguments. Safe to run twice (the event key is unique)."""
+    services.send_thread_digest(recipient_id, user_id, first_message_id)
 
 
 @app.periodic(cron="7 * * * *")

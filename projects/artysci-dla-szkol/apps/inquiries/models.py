@@ -224,3 +224,31 @@ class PerformanceAnswer(models.Model):
 
     def __str__(self) -> str:
         return f"PerformanceAnswer {self.pk}"
+
+
+MAX_MESSAGE_LENGTH = 1000
+
+
+class Message(models.Model):
+    """One short text message in the thread of an inquiry recipient row (US-5.6): one thread is
+    one institution and one artist, so artists of the same inquiry never see each other's threads.
+    Written only by `services.post_message()`. Not registered in the admin (D36). No attachments."""
+
+    recipient = models.ForeignKey(
+        InquiryRecipient, on_delete=models.CASCADE, related_name="messages"
+    )
+    sender = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+"
+    )
+    side = models.CharField(_("strona"), max_length=16, choices=Side)
+    body = models.TextField(_("treść"), max_length=MAX_MESSAGE_LENGTH)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        verbose_name = _("wiadomość")
+        verbose_name_plural = _("wiadomości")
+        # listing one thread in time order
+        indexes = [models.Index(fields=("recipient", "created_at", "id"), name="message_thread")]
+
+    def __str__(self) -> str:
+        return f"Message {self.pk}"

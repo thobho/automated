@@ -21,6 +21,21 @@ def style_widgets(form):
         widget.attrs["class"] = kind
 
 
+class MessageForm(forms.Form):
+    """One short thread message (US-5.6). The length rules live in `services.message_error`, so
+    the error is the same whichever way the text arrives; the service raises it at the field."""
+
+    body = forms.CharField(
+        label=_("Twoja wiadomość"),
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 4, "autocomplete": "off"}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        style_widgets(self)
+
+
 class InquiryForm(forms.Form):
     date_kind = forms.ChoiceField(
         label=_("Termin"),

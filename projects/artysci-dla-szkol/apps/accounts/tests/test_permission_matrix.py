@@ -47,6 +47,7 @@ ARGUMENTS = {
     "inquiries:accept": {"inquiry_id": 999999, "recipient_id": 999999},
     "inquiries:reject": {"inquiry_id": 999999, "recipient_id": 999999},
     "inquiries:performance": {"inquiry_id": 999999},
+    "inquiries:thread": {"inquiry_id": 999999, "recipient_id": 999999},
 }
 
 #: URL name -> expected answer for (anonymous, artist, institution, admin)
@@ -135,6 +136,8 @@ MATRIX = {
     "inquiries:reject": ("login", "403", "405", "403"),
     # US-5.7: the two sides of the accepted offer only; unknown rows = 404 for both
     "inquiries:performance": ("login", "404", "404", "403"),
+    # US-5.6: the recipient artist and the sending institution's members only; else 404
+    "inquiries:thread": ("login", "404", "404", "403"),
 }
 
 

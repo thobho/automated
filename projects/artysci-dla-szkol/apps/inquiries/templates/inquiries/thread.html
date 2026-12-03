@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load i18n static %}
+
+{% block title %}{% translate "Wiadomości" %} – {% translate "Artyści dla szkół" %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'inquiries/inquiries.css' %}">{% endblock %}
+
+{% block content %}
+<div class="page page--narrow">
+  <a class="back-link" href="{{ back_url }}">{% translate "← Wróć do zapytania" %}</a>
+  <h1>{% translate "Wiadomości" %}</h1>
+  <p class="page__lead">{% if is_artist %}{{ institution.name }}, {{ institution.locality }}{% else %}{{ artist.name }}{% endif %}</p>
+  <p>{% translate "To rozmowa tylko między placówką a tym artystą. Druga strona dostanie e-mail o nowej wiadomości (najwyżej jeden na 15 minut)." %}</p>
+
+  <section class="section" aria-labelledby="messages-heading">
+    <h2 id="messages-heading">{% translate "Rozmowa" %}</h2>
+    {% if thread.messages %}
+      <ul class="thread-list" id="messages">
+        {% for m in thread.messages %}
+          <li class="thread-message {% if m.side == thread.side %}thread-message--mine{% else %}thread-message--theirs{% endif %}">
+            <p class="thread-message__meta">{% if m.side == "institution" %}{% translate "Placówka" %}{% else %}{{ artist.name }}{% endif %} · <time datetime="{{ m.created_at|date:'c' }}">{{ m.created_at|date:"j.m.Y, H:i" }}</time></p>
+            <p class="thread-message__body">{{ m.body }}</p>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p id="no-messages">{% translate "Nie ma jeszcze wiadomości. Napisz pierwszą." %}</p>
+    {% endif %}
+  </section>
+
+  <section class="section card" aria-labelledby="write-heading">
+    <h2 id="write-heading">{% translate "Napisz wiadomość" %}</h2>
+    {% if form.errors %}<p class="alert alert--error" id="message-form-error" role="alert">{% translate "Popraw zaznaczone pole i spróbuj ponownie." %}</p>{% endif %}
+    <form method="post" id="message-form" novalidate>
+      {% csrf_token %}
+      {% for field in form %}{% include "inquiries/_field.html" %}{% endfor %}
+      <p class="required-note">{% blocktranslate %}Do 1000 znaków. Nie podawaj danych dzieci.{% endblocktranslate %}</p>
+      <button class="button" type="submit">{% translate "Wyślij wiadomość" %}</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

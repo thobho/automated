@@ -1424,6 +1424,19 @@ belongs to the artist and is published).
 - Tests: `apps/inquiries/tests/test_decision.py`, `test_decision_postgres.py` (parallel accepts),
   browser test `tests/e2e/test_inquiry_decision.py`.
 
+### Message threads (US-5.6, D148)
+
+- One thread per `InquiryRecipient` row (institution ↔ one artist) at
+  `/zapytania/<id>/adresaci/<recipient>/watek/` (`inquiries:thread`, GET + POST, no JavaScript). Only the
+  recipient artist and confirmed members of the sending institution; anyone else, other artists of the same
+  inquiry and drafts get 404. Text is escaped; 1–1000 characters; no attachments; not in the admin (D36).
+- `services.post_message` / `thread_for`; the e-mail goes through `notify(Kind.THREAD_MESSAGE)` (catalog row 13).
+  D27 grouping: the first message after a quiet period is e-mailed at once (event key
+  `thread:<row>:<user>:<first message>:first`); messages within 15 minutes of it are covered by one more e-mail
+  from the deferred job `inquiries.send_thread_digest` (key `…:rest`, nothing when none came, safe to run twice).
+  The e-mail names the side (never an e-mail address), the count and a 200-character preview.
+- Tests: `apps/inquiries/tests/test_thread.py`, browser test `tests/e2e/test_inquiry_thread.py`.
+
 ### Visual gate (US-12.8, T77)
 
 `tests/e2e/test_visual_gate.py` opens six pages (home, catalog, login, one wizard step, the inquiry form, the artist inbox) at 360 and 1440 px, saves full-page screenshots to `e2e-screenshots/visual/` and fails, naming the page, on horizontal overflow or a critical axe violation (a deliberately overflowing fixture page proves it). Run: `uv sync --group e2e && uv run pytest tests/e2e/test_visual_gate.py --base-url http://127.0.0.1:8000`. The CI workflow (runs only when `templates/`, `apps/*/templates/` or `static/` change; uploads artefact `screens-<sha>`) is staged in `docs/ci/artysci-dla-szkol-visual.yml` until the owner moves it to `.github/workflows/`. No pixel-diff baselines: the reviewer judges the screens (see CLAUDE.md).

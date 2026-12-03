@@ -7,12 +7,14 @@ visitor stays in their own session until they are logged in as a confirmed insti
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import date, time, timedelta
 from decimal import Decimal
 from time import time as epoch_now
 from typing import Any
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.paginator import Page, Paginator
 from django.db import transaction
 from django.db.models import Count, OuterRef, Subquery
@@ -27,7 +29,8 @@ from apps.analytics import services as analytics
 from apps.artists.models import Artist, Offer, PublicationStatus
 from apps.institutions import services as institution_services
 from apps.institutions.models import Institution, InstitutionMember
-from apps.notifications.models import Kind
+from apps.notifications.models import Kind, OutboxEmail
+from apps.notifications.rendering import preview
 from apps.notifications.services import notify
 from apps.profiles import publication
 from apps.profiles.models import PublishedPage
@@ -35,15 +38,18 @@ from apps.trust import services as trust
 
 from .models import (
     MAX_CHILDREN,
+    MAX_MESSAGE_LENGTH,
     BillingForm,
     DateKind,
     DeclineReason,
     Inquiry,
     InquiryRecipient,
     InquiryStatus,
+    Message,
     RecipientDecline,
     RecipientOffer,
     RecipientStatus,
+    Side,
 )
 
 MAX_ARTISTS = 3  # D19
@@ -379,6 +385,196 @@ def recipients_of(inquiry: Inquiry) -> list[Artist]:
     return _artists(inquiry)
 
 
+# --- message threads (US-5.6) ---------------------------------------------------------------------
+
+THREAD_WINDOW = timedelta(minutes=15)  # D27: at most one thread e-mail per person per 15 minutes
+
+
+class MessageInvalid(Exception):
+    """The message text is not allowed. `message` is Polish and safe to show at the field."""
+
+    def __init__(self, message):
+        super().__init__(str(message))
+        self.message = message
+
+
+@dataclass
+class Thread:
+    recipient: InquiryRecipient
+    side: str  # the viewer's side: Side.INSTITUTION or Side.ARTIST
+    messages: list[Message]
+
+
+def message_error(body: str):
+    """The Polish error for a message body (already stripped), or None when it is fine."""
+    if not body:
+        return _("Napisz wiadomość.")
+    if len(body) > MAX_MESSAGE_LENGTH:
+        return _("Wiadomość może mieć najwyżej %(max)d znaków.") % {"max": MAX_MESSAGE_LENGTH}
+    return None
+
+
+def _thread_row(user, inquiry_id: int, recipient_id: int, *, lock: bool = False):
+    """(recipient row, viewer's side) when `user` is the recipient artist or a confirmed member of
+    the sending institution and the inquiry was sent; else None (404). Artists of the same
+    inquiry never match each other's rows."""
+    if not getattr(user, "is_authenticated", False):
+        return None
+    rows = InquiryRecipient.objects.select_related(
+        "inquiry__institution", "inquiry__author", "artist__user"
+    )
+    if lock:
+        rows = rows.select_for_update(of=("self",))
+    row = (
+        rows.filter(pk=recipient_id, inquiry_id=inquiry_id)
+        .exclude(inquiry__status=InquiryStatus.DRAFT)
+        .first()
+    )
+    if row is None:
+        return None
+    if row.artist.user_id == user.pk:
+        return row, Side.ARTIST
+    member = institution_services.member_for(user)
+    if (
+        member is not None
+        and user.is_confirmed
+        and member.institution_id == row.inquiry.institution_id
+    ):
+        return row, Side.INSTITUTION
+    return None
+
+
+def thread_for(user, inquiry_id: int, recipient_id: int) -> Thread | None:
+    """One thread (one institution and one artist) with its messages in time order, or None for
+    anyone who is not a party to it, another artist of the inquiry, and a draft (404)."""
+    found = _thread_row(user, inquiry_id, recipient_id)
+    if found is None:
+        return None
+    row, side = found
+    messages = list(row.messages.order_by("created_at", "pk"))
+    return Thread(recipient=row, side=side, messages=messages)
+
+
+def thread_url(recipient: InquiryRecipient, *, absolute: bool = False) -> str:
+    path = reverse("inquiries:thread", args=[recipient.inquiry_id, recipient.pk])
+    return f"{settings.SITE_URL}{path}" if absolute else path
+
+
+def post_message(user, inquiry_id: int, recipient_id: int, body: str) -> Message | None:
+    """Store a message in a thread and e-mail the other side (grouped, D27). None = 404.
+    Raises `MessageInvalid` for an empty or too long text; nothing is saved or queued then.
+    The recipient row is locked, so two parallel posts cannot both open a new e-mail window."""
+    body = (body or "").strip()
+    with transaction.atomic():
+        found = _thread_row(user, inquiry_id, recipient_id, lock=True)
+        if found is None:
+            return None
+        row, side = found
+        error = message_error(body)
+        if error:
+            raise MessageInvalid(error)
+        message = Message.objects.create(
+            recipient=row, sender=user, side=side, body=body, created_at=timezone.now()
+        )
+        _notify_thread(row, message)
+    return message
+
+
+def _sender_name(row: InquiryRecipient, side: str) -> str:
+    return row.inquiry.institution.name if side == Side.INSTITUTION else row.artist.name
+
+
+def _thread_receivers(row: InquiryRecipient, side: str) -> list:
+    if side == Side.INSTITUTION:
+        return [row.artist.user]
+    return _institution_users(row.inquiry)  # the author; every member when the account is gone
+
+
+def _thread_key(row: InquiryRecipient, user, first_id: int, part: str) -> str:
+    return f"thread:{row.pk}:{user.pk}:{first_id}:{part}"
+
+
+def _window_first_message(row: InquiryRecipient, user) -> Message | None:
+    """The message that opened the latest e-mail window for this thread and person, or None."""
+    sent = (
+        OutboxEmail.objects.filter(
+            kind=Kind.THREAD_MESSAGE,
+            event_key__startswith=f"thread:{row.pk}:{user.pk}:",
+            event_key__endswith=":first",
+        )
+        .order_by("-pk")
+        .first()
+    )
+    if sent is None:
+        return None
+    first_id = int(sent.event_key.split(":")[3])
+    return Message.objects.filter(pk=first_id, recipient=row).first()
+
+
+def _notify_thread(row: InquiryRecipient, message: Message) -> None:
+    """D27, per thread and receiving person: the first message after a quiet period is e-mailed at
+    once and opens a 15-minute window; messages inside it are covered by one more e-mail at the end
+    of the window (a deferred job; `send_thread_digest` sends nothing when none came)."""
+    from apps.core import jobs
+
+    from . import tasks
+
+    for user in _thread_receivers(row, message.side):
+        first = _window_first_message(row, user)
+        if first is None or message.created_at >= first.created_at + THREAD_WINDOW:
+            _send_thread_email(row, user, message.side, message, message, 1, "first")
+            continue
+        transaction.on_commit(
+            lambda user=user, first=first: jobs.enqueue(
+                tasks.send_thread_digest,
+                idempotency_key=f"inquiries.thread.{row.pk}.{user.pk}.{first.pk}",
+                schedule_at=first.created_at + THREAD_WINDOW,
+                recipient_id=row.pk,
+                user_id=user.pk,
+                first_message_id=first.pk,
+            )
+        )
+
+
+def _send_thread_email(row, user, side, first, latest, count: int, part: str):
+    return notify(
+        Kind.THREAD_MESSAGE,
+        _thread_key(row, user, first.pk, part),
+        user,
+        {
+            "cta_url": thread_url(row, absolute=True),
+            "sender_name": _sender_name(row, side),
+            "count": count,
+            "preview": preview(latest.body, limit=200),
+        },
+    )
+
+
+def send_thread_digest(recipient_id: int, user_id: int, first_message_id: int):
+    """The second e-mail of a window: the messages after the first one, up to its 15 minutes.
+    Returns the outbox record, or None when there are none or it was already sent."""
+    first = (
+        Message.objects.select_related(
+            "recipient__inquiry__institution", "recipient__inquiry__author", "recipient__artist"
+        )
+        .filter(pk=first_message_id, recipient_id=recipient_id)
+        .first()
+    )
+    user = get_user_model().objects.filter(pk=user_id).first()
+    if first is None or user is None:
+        return None
+    later = Message.objects.filter(
+        recipient_id=recipient_id,
+        side=first.side,
+        pk__gt=first.pk,
+        created_at__lte=first.created_at + THREAD_WINDOW,
+    ).order_by("pk")
+    count = later.count()
+    if count == 0:
+        return None
+    return _send_thread_email(first.recipient, user, first.side, first, later.last(), count, "rest")
+
+
 # --- the artist's answer (US-5.4) -----------------------------------------------------------------
 
 OFFER_VALID_DAYS = 14
@@ -569,7 +765,9 @@ def decline(user, inquiry_id: int, values: dict[str, Any]) -> InquiryRecipient |
 def answers_of(inquiry: Inquiry) -> list[InquiryRecipient]:
     """Each recipient with its artist and answer (`offer_answer` / `decline_answer`, or None):
     for the institution's page. Call only for an inquiry `sent_for()` returned."""
-    rows = inquiry.recipients.select_related("artist", "offer_answer", "decline_answer")
+    rows = inquiry.recipients.select_related("artist", "offer_answer", "decline_answer").annotate(
+        message_count=Count("messages")
+    )
     return list(rows.order_by("pk"))
 
 

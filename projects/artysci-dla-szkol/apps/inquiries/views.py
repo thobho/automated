@@ -16,8 +16,8 @@ from apps.accounts.permissions import role_required
 from apps.institutions import services as institution_services
 
 from . import lifecycle, services
-from .forms import DeclineForm, InquiryForm, OfferForm
-from .models import InquiryStatus, RecipientStatus
+from .forms import DeclineForm, InquiryForm, MessageForm, OfferForm
+from .models import InquiryStatus, RecipientStatus, Side
 
 
 def _form(request, artists, action, offer=None):
@@ -239,6 +239,7 @@ def _received_page(request, row, *, offer_form=None, decline_form=None, status=2
         "recipient": row,
         "institution": inquiry.institution,
         "artist_count": services.recipient_count(inquiry),
+        "message_count": row.messages.count(),
         "can_answer": row.status == RecipientStatus.NEW,
         "offer_answer": getattr(row, "offer_answer", None),
         "decline_answer": getattr(row, "decline_answer", None),
@@ -344,6 +345,49 @@ def performance(request, inquiry_id):
             ),
         },
     )
+
+
+@never_cache
+@role_required("artist", "institution")
+@require_http_methods(["GET", "HEAD", "POST"])
+def thread(request, inquiry_id, recipient_id):
+    """The message thread of one artist of an inquiry (US-5.6): the recipient artist and the
+    members of the sending institution only; everyone else, other artists of the same inquiry
+    and drafts get 404. POST adds a message (no JavaScript); an invalid text shows the form
+    again."""
+    form = MessageForm(request.POST or None)
+    status = 200
+    if request.method == "POST":
+        try:
+            posted = services.post_message(
+                request.user, inquiry_id, recipient_id, request.POST.get("body", "")
+            )
+        except services.MessageInvalid as invalid:
+            form.add_error("body", invalid.message)
+            status = 400
+        else:
+            if posted is None:
+                raise Http404
+            return redirect("inquiries:thread", inquiry_id=inquiry_id, recipient_id=recipient_id)
+    elif not form.is_bound:
+        form = MessageForm()
+    case = services.thread_for(request.user, inquiry_id, recipient_id)
+    if case is None:
+        raise Http404
+    inquiry = case.recipient.inquiry
+    is_artist = case.side == Side.ARTIST
+    context = {
+        "thread": case,
+        "inquiry": inquiry,
+        "form": form,
+        "artist": case.recipient.artist,
+        "institution": inquiry.institution,
+        "is_artist": is_artist,
+        "back_url": reverse(
+            "inquiries:received" if is_artist else "inquiries:sent", args=[inquiry_id]
+        ),
+    }
+    return render(request, "inquiries/thread.html", context, status=status)
 
 
 @never_cache

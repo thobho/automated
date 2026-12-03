@@ -16,6 +16,13 @@
 
   {% if performance_link %}<p><a class="button button--secondary" href="{% url 'inquiries:performance' inquiry.pk %}" id="performance-link">{% translate "Czy występ się odbył?" %}</a></p>{% endif %}
 
+  <section class="section card" aria-labelledby="thread-heading" id="thread-section">
+    <h2 id="thread-heading">{% translate "Wiadomości" %}</h2>
+    <p>{% translate "Napisz do placówki w sprawie tego zapytania. Rozmowa jest tylko między Wami." %}</p>
+    <p>{% translate "Liczba wiadomości" %}: {{ message_count }}</p>
+    <a class="button button--secondary" id="thread-link" href="{% url 'inquiries:thread' inquiry.pk recipient.pk %}">{% translate "Otwórz rozmowę" %}</a>
+  </section>
+
   {% if contact %}
     <section class="section card card--muted" aria-labelledby="contact-heading" id="institution-contact">
       <h2 id="contact-heading">{% translate "Kontakt do placówki" %}</h2>

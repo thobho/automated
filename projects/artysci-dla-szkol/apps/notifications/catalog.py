@@ -117,6 +117,7 @@ _ENTRIES = (
     Entry(
         Kind.THREAD_MESSAGE, 13, Recipient.OTHER_PARTY, OptOut.YES, _t("thread_message"),
         _("Nowa wiadomość w wątku"), _("Przejdź do wątku"), grouped=True,
+        triggered=True,
     ),
     Entry(
         Kind.NOTICE_MATCH, 14, Recipient.ARTIST, OptOut.YES_IMMEDIATE_DAILY_OFF,
