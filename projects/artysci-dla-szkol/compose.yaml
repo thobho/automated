@@ -35,7 +35,10 @@ services:
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-artysci}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-artysci}
-      POSTGRES_DB: ${POSTGRES_DB:-artysci}
+      # The container's first database is always `artysci` (the pirx dev instance's, T79). Local
+      # runs use `artysci_local` (POSTGRES_DB below / in the Makefile), created by `make db-local`;
+      # changing POSTGRES_DB must not recreate the shared container.
+      POSTGRES_DB: artysci
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-54320}:5432"
     volumes:

@@ -12,24 +12,34 @@ export ARTYSCI_STATE_DIR
 # Native web/worker talk to the published ports on 127.0.0.1.
 POSTGRES_USER ?= artysci
 POSTGRES_PASSWORD ?= artysci
-POSTGRES_DB ?= artysci
+# Local runs never use `artysci` (the pirx dev instance's database): see `make db-local`.
+POSTGRES_DB ?= artysci_local
 export DATABASE_URL ?= postgres://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@127.0.0.1:$(POSTGRES_PORT)/$(POSTGRES_DB)
 export DJANGO_EMAIL_BACKEND ?= django.core.mail.backends.smtp.EmailBackend
 export EMAIL_HOST ?= 127.0.0.1
 export EMAIL_PORT ?= $(MAILPIT_SMTP_PORT)
 
-.PHONY: up-lite stop-lite up-full down web media worker seed test load-test load-test-dev lint migrate \
+.PHONY: up-lite db-local stop-lite up-full down web media worker seed test load-test load-test-dev lint migrate \
 	install-units-pirx deploy-pirx rollback-pirx smoke-pirx
 
 up-lite:
 	mkdir -p $(ARTYSCI_STATE_DIR)/postgres
 	$(COMPOSE) --profile lite up -d
+	$(MAKE) db-local
+
+# Create the local database in the running Postgres container (idempotent: only when absent).
+db-local:
+	@for i in $$(seq 1 30); do $(COMPOSE) --profile lite exec -T db pg_isready -U $(POSTGRES_USER) >/dev/null 2>&1 && break; sleep 1; done
+	@$(COMPOSE) --profile lite exec -T db psql -U $(POSTGRES_USER) -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '$(POSTGRES_DB)'" | grep -q 1 \
+		|| $(COMPOSE) --profile lite exec -T db psql -U $(POSTGRES_USER) -d postgres -c 'CREATE DATABASE "$(POSTGRES_DB)"'
 
 stop-lite:
 	$(COMPOSE) --profile lite stop
 
 up-full:
 	mkdir -p $(ARTYSCI_STATE_DIR)/postgres $(ARTYSCI_STATE_DIR)/minio
+	$(COMPOSE) --profile full up -d --build db
+	$(MAKE) db-local
 	$(COMPOSE) --profile full up -d --build
 
 down:
@@ -111,6 +121,7 @@ deploy-pirx:
 	$(PIRX_SH) uv run --frozen --no-dev python manage.py rebuild_catalog
 	$(PIRX_SH) uv run --frozen --no-dev python manage.py collectstatic --noinput
 	$(PIRX_SH) uv run --frozen --no-dev python manage.py seed
+	$(PIRX_SH) uv run --frozen --no-dev python manage.py purge_test_data
 	systemctl --user restart ads-web ads-worker ads-media
 	$(MAKE) smoke-pirx
 

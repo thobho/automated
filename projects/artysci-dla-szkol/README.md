@@ -36,6 +36,7 @@ Docker with Compose, and uv). Run from this folder.
 | Command | What it does |
 | --- | --- |
 | `make up-lite` | `postgres:17` (shared_buffers 64MB, 256m limit) + Mailpit (64m). Fits a 4 GB machine. |
+| `make db-local` | create database `artysci_local` (local runs; the dev instance keeps `artysci`) if missing; `make up-lite` runs it |
 | `make web` | migrate, then `runserver` natively on `127.0.0.1:18001` (talks to the lite stack) |
 | `make worker` | native Procrastinate worker on all queues (see "Background jobs") |
 | `make seed` | synthetic data, idempotent: 10 artists and 16 published demo artists with generated posters, 5 institutions with their roles (`@example.invalid`, no passwords), 6 synthetic RSPO entries, 4 synthetic inquiries (one demo offer, one decline, read marks, one accepted with a performance two days ago), placeholder v1 of each legal document ("PROJEKT – tekst zastępczy…") |
@@ -107,6 +108,19 @@ systemd user units (`deploy/pirx/ads-*.service`): `ads-lite` (Postgres + Mailpit
   - Force a deploy now: `systemctl --user start ads-redeploy.service` (or, to retry a commit that
     hit the cap, `rm ~/runtime/artysci-dla-szkol/failed.commit` first).
   - Check: `systemctl --user list-timers 'ads-*'`.
+- **Databases (T79, D151).** The dev instance uses database `artysci` (`DATABASE_URL` in `pirx.env`).
+  Every local run on pirx (`manage.py`, `make web`, `pytest tests/e2e`, builders' work) uses
+  `artysci_local` in the same Postgres container, so test users never reach the dev catalog.
+  `make up-lite` (or `make db-local`) creates it when missing. `config.settings.dev` and
+  `config.settings.test` refuse to start, and so does the `tests/e2e` session, when the configured
+  database (host, port, name) equals the `DATABASE_URL` in `~/.config/artysci-dla-szkol/pirx.env`;
+  the error names both URLs and the fix (`unset DATABASE_URL`). `config.settings.pirx` is not
+  checked. Mailpit stays shared (a dev inbox only).
+- **Test-data purge.** `make deploy-pirx` runs `manage.py purge_test_data` after `seed`: it deletes
+  users `e2e-*`, `limit*`, `n<digits>` and `fake-*` at `@example.invalid` with their artists, pages,
+  inquiries and files, rebuilds the catalog and prints the counts into the deploy log
+  (`redeploy.log`). `--dry-run` only prints them; it refuses under `config.settings.prod`. Seed
+  (`artysta01..`, `szkola01..`), demo (`demoNN`), `testset-*` and admin accounts are never matched.
 - Status: `systemctl --user status ads-web ads-worker`; logs: `tail -f ~/runtime/artysci-dla-szkol/logs/web.log`.
 - Restart: `systemctl --user restart ads-web ads-worker` (both are back within seconds).
 - Working URLs on pirx itself: `http://127.0.0.1:8100/healthz` (`{"db": "ok"}`), `/readyz`,
@@ -124,7 +138,7 @@ uv run python manage.py makemigrations --check --dry-run --settings=config.setti
 
 | Module | Use | Database |
 | --- | --- | --- |
-| `config.settings.dev` | `manage.py` default, local work | PostgreSQL (`DATABASE_URL`, default local `artysci`) |
+| `config.settings.dev` | `manage.py` default, local work | PostgreSQL (`DATABASE_URL`, default local `artysci_local`; refuses the dev instance's `artysci`) |
 | `config.settings.test` | pytest | `DATABASE_URL`, else SQLite in memory (the only fallback) |
 | `config.settings.prod` | `wsgi.py`/`asgi.py` default | `DATABASE_URL`, required |
 
