@@ -10,7 +10,8 @@
 .editor h2 { font-size: var(--font-size-lg); margin: var(--space-4) 0 var(--space-2); }
 .editor h3 { font-size: var(--font-size-md); margin: 0; }
 .editor a { color: var(--color-secondary); }
-.editor__hint { color: var(--color-ink-muted); max-width: var(--measure); }
+/* rem, not var(--measure): a ch width changes when the web font loads (see CLAUDE.md, T71). */
+.editor__hint { color: var(--color-ink-muted); max-width: 42rem; }
 .editor__section {
   margin: var(--space-4) 0; padding: var(--space-4); border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-md); background: var(--color-bg);
