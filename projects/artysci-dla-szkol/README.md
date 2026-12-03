@@ -1110,6 +1110,20 @@ Browser check: `tests/e2e/test_site_shell.py` (360 and 1440 px, menu toggle, no 
 overflow, keyboard focus, axe on the home page, catalog and login, logged-in artist with unread
 inquiries; screenshots `shell-*.png` in the CI artefact).
 
+## Home page (US-12.3, D146)
+
+`/` (`apps/core/home.py`, `core/home.html`, `static/core/home.css`): a hero for schools with
+„Przeglądaj artystów” (catalog) and „Załóż konto szkoły” (or „Jak wysłać zapytanie” when logged
+in), sections `#dla-szkol` and `#dla-artystow` with three benefits each, „Jak to działa” in three
+steps, up to 6 published artists (`catalog.listing.teaser_cards`, catalog order; empty state when
+there are none) and what „Zweryfikowany przez serwis” means. Title, description, canonical and
+Open Graph come from the T39 helpers. The page states no numbers about the service.
+
+Tests: `apps/core/tests/test_home.py` (teaser with 0, 3 and 8 artists, meta tags, no digits in
+the visible text), `apps/catalog/tests/test_teaser.py`; browser: `tests/e2e/test_home.py` (360 and
+1440 px, no overflow, main button above the fold at 1440 px, axe, menu anchors; screenshots
+`home-*.png`).
+
 ## Public pages in the new look (US-12.4)
 
 Templates and CSS only; the views did not change. `static/core/pages.css` holds the page layouts:

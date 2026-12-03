@@ -1,15 +1,154 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n static %}
 
-{% block title %}{% translate "Artyści dla szkół" %}{% endblock %}
+{% block title %}{{ meta.title }}{% endblock %}
+
+{% block head %}
+  {# Search and share previews (US-3.4 helpers): our own default image, no external host. #}
+  <meta name="description" content="{{ meta.description }}">
+  <link rel="canonical" href="{{ meta.canonical }}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{% translate 'Artyści dla szkół' %}">
+  <meta property="og:title" content="{{ meta.title }}">
+  <meta property="og:description" content="{{ meta.description }}">
+  <meta property="og:url" content="{{ meta.canonical }}">
+  <meta property="og:locale" content="pl_PL">
+  <meta property="og:image" content="{{ meta.image }}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ meta.title }}">
+  <meta name="twitter:description" content="{{ meta.description }}">
+  <meta name="twitter:image" content="{{ meta.image }}">
+  <link rel="stylesheet" href="{% static 'core/home.css' %}">
+{% endblock %}
 
 {% block content %}
-  <h1>{% translate "Artyści dla szkół" %}</h1>
-  <p>{% translate "Serwis w budowie." %}</p>
-  {% if not user.is_authenticated %}
-    <p>
-      <a href="{% url 'artists:register' %}">{% translate "Zarejestruj się jako artysta" %}</a>
-      {% translate "albo" %} <a href="{% url 'institutions:register' %}">{% translate "załóż konto placówki" %}</a>
-    </p>
-  {% endif %}
+  {# Schools first (D142): the hero speaks to a school; artists get their own section below. #}
+  <section class="home-hero" aria-labelledby="home-title">
+    <div class="container home-hero__inner">
+      <div class="home-hero__text">
+        <h1 id="home-title" class="home-hero__title">{% translate "Artyści na szkolne wydarzenia, zajęcia profilaktyczne i warsztaty" %}</h1>
+        <p class="home-hero__lead">{% translate "Szukasz koncertu na Dzień Dziecka, spektaklu o bezpieczeństwie albo warsztatów dla klasy? Przejrzyj strony artystów i wyślij zapytanie z terminem i budżetem. Artyści odpowiedzą ofertą." %}</p>
+        <div class="cluster home-hero__actions">
+          <a class="button button--lg" href="{% url 'catalog:list' %}" data-home-primary>{% translate "Przeglądaj artystów" %}</a>
+          {% if user.is_authenticated %}
+            <a class="button button--lg button--secondary" href="#jak-to-dziala">{% translate "Jak wysłać zapytanie" %}</a>
+          {% else %}
+            <a class="button button--lg button--secondary" href="{% url 'institutions:register' %}">{% translate "Załóż konto szkoły" %}</a>
+          {% endif %}
+        </div>
+      </div>
+      {# A note pinned to the school notice board: examples of what a school can ask for. #}
+      <aside class="home-note" aria-labelledby="home-note-title">
+        <p class="home-note__title" id="home-note-title">{% translate "Możesz zapytać na przykład o" %}</p>
+        <ul class="home-note__list">
+          <li>{% translate "koncert na zakończenie roku" %}</li>
+          <li>{% translate "spektakl profilaktyczny o przemocy w sieci" %}</li>
+          <li>{% translate "warsztaty teatralne dla przedszkolaków" %}</li>
+          <li>{% translate "pokaz iluzji na szkolnym festynie" %}</li>
+        </ul>
+      </aside>
+    </div>
+  </section>
+
+  <div class="container home-audiences">
+    <section class="home-audience" id="dla-szkol" aria-labelledby="dla-szkol-title">
+      <h2 id="dla-szkol-title">{% translate "Dla szkół i przedszkoli" %}</h2>
+      <ul class="home-benefits">
+        <li>
+          <h3 class="home-benefits__title">{% translate "Wszystko o programie w jednym miejscu" %}</h3>
+          <p>{% translate "Każdy artysta opisuje, co pokazuje, dla jakiego wieku, ile to trwa i w jakich województwach występuje." %}</p>
+        </li>
+        <li>
+          <h3 class="home-benefits__title">{% translate "Jedno zapytanie do kilku artystów" %}</h3>
+          <p>{% translate "Wysyłasz to samo zapytanie do kilku artystów naraz i porównujesz ich oferty obok siebie." %}</p>
+        </li>
+        <li>
+          <h3 class="home-benefits__title">{% translate "Wiesz, co zostało sprawdzone" %}</h3>
+          <p>{% translate "Oświadczenia artysty i weryfikację przez serwis oznaczamy osobno. Kontakt do artysty dostajesz po wysłaniu zapytania." %}</p>
+        </li>
+      </ul>
+      <p><a class="button button--secondary" href="{% url 'catalog:list' %}">{% translate "Przeglądaj artystów" %}</a></p>
+    </section>
+
+    <section class="home-audience home-audience--artists" id="dla-artystow" aria-labelledby="dla-artystow-title">
+      <h2 id="dla-artystow-title">{% translate "Dla artystów" %}</h2>
+      <ul class="home-benefits">
+        <li>
+          <h3 class="home-benefits__title">{% translate "Stronę przygotuje AI" %}</h3>
+          <p>{% translate "Dodaj zdjęcia, opisy programów i odpowiedzi na kilka pytań albo podaj adres swojej strony. AI przygotuje z nich stronę, którą sprawdzisz i poprawisz przed publikacją." %}</p>
+        </li>
+        <li>
+          <h3 class="home-benefits__title">{% translate "Konkretne zapytania od szkół" %}</h3>
+          <p>{% translate "Szkoła podaje termin, miejsce, liczbę dzieci i budżet. Odpowiadasz ofertą albo odmawiasz." %}</p>
+        </li>
+        <li>
+          <h3 class="home-benefits__title">{% translate "Miejsca w katalogu nie da się kupić" %}</h3>
+          <p>{% translate "O kolejności decyduje dopasowanie do wyszukiwania, weryfikacja i to, jak pełna jest strona artysty." %}</p>
+        </li>
+      </ul>
+      {% if not user.is_authenticated %}
+        <p><a class="button" href="{% url 'artists:register' %}">{% translate "Zarejestruj się jako artysta" %}</a></p>
+      {% endif %}
+    </section>
+  </div>
+
+  <section class="home-band" id="jak-to-dziala" aria-labelledby="jak-to-dziala-title">
+    <div class="container">
+      <h2 id="jak-to-dziala-title">{% translate "Jak to działa" %}</h2>
+      {# A real sequence, so the steps are numbered (by the list, not by text in the page). #}
+      <ol class="home-steps">
+        <li class="home-steps__item">
+          <h3 class="home-steps__title">{% translate "Wybierz artystów" %}</h3>
+          <p>{% translate "W katalogu zawęzisz wyniki do województwa, wieku dzieci i tematu, a potem zaznaczysz artystów, którzy Ci odpowiadają." %}</p>
+        </li>
+        <li class="home-steps__item">
+          <h3 class="home-steps__title">{% translate "Wyślij zapytanie" %}</h3>
+          <p>{% translate "Podaj termin, miejsce, liczbę dzieci i budżet. Do wysłania potrzebne jest konto szkoły lub przedszkola." %}</p>
+        </li>
+        <li class="home-steps__item">
+          <h3 class="home-steps__title">{% translate "Przyjmij ofertę" %}</h3>
+          <p>{% translate "Artyści odpowiadają ofertą. Porównujesz je, przyjmujesz jedną i dostajesz kontakt do artysty." %}</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="container home-teaser" aria-labelledby="home-teaser-title">
+    <h2 id="home-teaser-title">{% translate "Artyści w katalogu" %}</h2>
+    {% if artists %}
+      <ul class="home-artists" data-home-teaser>
+        {% for card in artists %}
+          <li class="home-artist" data-home-artist>
+            {% if card.photo_url %}
+              <img class="home-artist__photo" src="{{ card.photo_url }}" alt="" width="{{ card.photo_width }}" height="{{ card.photo_height }}" loading="lazy">
+            {% else %}
+              <div class="home-artist__initial" aria-hidden="true">{{ card.initial }}</div>
+            {% endif %}
+            <div class="home-artist__body">
+              <h3 class="home-artist__name"><a href="{% url 'profiles:public' card.slug %}">{{ card.name }}</a></h3>
+              {% if card.verified %}<p class="badge badge--success">{% translate "Zweryfikowany przez serwis" %}</p>{% endif %}
+              {% if card.type_label %}<p class="home-artist__meta">{{ card.type_label }}</p>{% endif %}
+              {% if card.regions %}<p class="home-artist__meta">{{ card.regions|join:", " }}</p>{% endif %}
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+      <p><a href="{% url 'catalog:list' %}">{% translate "Zobacz wszystkich artystów w katalogu" %}</a></p>
+    {% else %}
+      <div class="empty-state" data-home-empty>
+        <p class="empty-state__title">{% translate "W katalogu nie ma jeszcze artystów" %}</p>
+        <p>{% translate "Artyści pojawią się tutaj, gdy opublikują swoje strony." %}</p>
+        {% if not user.is_authenticated %}
+          <p><a href="{% url 'artists:register' %}">{% translate "Jesteś artystą? Załóż konto i przygotuj stronę" %}</a></p>
+        {% endif %}
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="container home-trust" aria-labelledby="home-trust-title">
+    <h2 id="home-trust-title">{% translate "Co znaczy „Zweryfikowany przez serwis”" %}</h2>
+    {# D31, US-8.3. There is no "Co oznacza weryfikacja" page yet; link it here when it exists. #}
+    <p>{% translate "Tę odznakę artysta dostaje, gdy nasz zespół sprawdzi, że jego firma lub działalność istnieje (w CEIDG, KRS albo na podstawie oświadczenia o działalności nierejestrowanej), potwierdzi dane kontaktowe i przejrzy materiały na stronie." %}</p>
+    <p>{% translate "To coś innego niż odznaka „Oświadczenie artysty”, która znaczy tylko, że artysta sam złożył oświadczenie. Nie sprawdzamy rejestrów karnych." %}</p>
+  </section>
 {% endblock %}
