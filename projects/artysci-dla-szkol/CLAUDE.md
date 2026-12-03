@@ -94,7 +94,7 @@ yourself; do not rely on automatic skill loading, which is unreliable in a subfo
 
 ## Visual gate (US-12.8)
 - **Reviewer:** on a PR that changes `templates/`, `apps/*/templates/` or `static/`, open the CI artefact `screens-<sha>` (six pages × 360 and 1440 px, from `tests/e2e/test_visual_gate.py`) and judge the screens against `.claude/skills/web-design-guidelines/` and D142 (warm, trustworthy, schools first, plain Polish). A green job only means no overflow and no critical axe violation; the look is your call.
-- **Builder:** run `uv run pytest tests/e2e/test_visual_gate.py` against your local app before the PR and look at `e2e-screenshots/visual/`. The workflow is staged in `docs/ci/artysci-dla-szkol-visual.yml` until the owner moves it to `.github/workflows/`.
+- **Builder:** run `uv run pytest tests/e2e/test_visual_gate.py` against your local app before the PR and look at `e2e-screenshots/visual/`. CI runs the same test in `.github/workflows/artysci-dla-szkol-visual.yml` on every PR that changes templates or styles.
 
 ## Lessons from reviews
 - Account flows that take an e-mail address (change e-mail, register, reset) must leave the same state and show the same UI whether the address is free or taken: no early return that skips creating or closing the `EmailChangeRequest`. Add a test that compares both cases (PR #116).
