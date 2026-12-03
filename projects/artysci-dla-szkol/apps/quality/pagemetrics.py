@@ -44,7 +44,7 @@ LIGHTHOUSE_ATTEMPTS = 3
 LIGHTHOUSE_TIMEOUT_SECONDS = 300
 LIGHTHOUSE_RETRY_PAUSE_SECONDS = 5
 LIGHTHOUSE_VERSION = "12"
-LIGHTHOUSE_WARN_BELOW = 85  # shown, never enforced here (US-3.8)
+MIN_LIGHTHOUSE_MOBILE = 85  # US-3.8: below this the job fails, like a critical axe violation
 REPORT_FORMAT = "page-metrics-report/1"
 
 
@@ -359,7 +359,8 @@ def measure(
 
 
 def failures(results: list[dict]) -> list[str]:
-    """Why the job fails: no axe or Lighthouse result, or a critical axe violation."""
+    """Why the job fails: no axe or Lighthouse result, a critical axe violation or a Lighthouse
+    mobile score below `MIN_LIGHTHOUSE_MOBILE` (US-3.8)."""
     out = []
     for result in results:
         slug = result["slug"]
@@ -369,9 +370,13 @@ def failures(results: list[dict]) -> list[str]:
             elif axe["by_impact"]["critical"]:
                 rules = ", ".join(v["id"] for v in axe["violations"] if v["impact"] == "critical")
                 out.append(f"{slug}: axe {width} px: critical violation ({rules})")
-        if result["lighthouse"].get("status") != OK:
+        lighthouse = result["lighthouse"]
+        if lighthouse.get("status") != OK:
+            out.append(f"{slug}: Lighthouse: {NO_MEASUREMENT} ({lighthouse.get('reason', '')})")
+        elif lighthouse["performance"] < MIN_LIGHTHOUSE_MOBILE:
             out.append(
-                f"{slug}: Lighthouse: {NO_MEASUREMENT} ({result['lighthouse'].get('reason', '')})"
+                f"{slug}: Lighthouse: {lighthouse['performance']} < {MIN_LIGHTHOUSE_MOBILE} "
+                "(mobile performance)"
             )
     return out
 
@@ -391,19 +396,21 @@ def _review_cell(review: dict) -> str:
 
 
 def markdown_table(results: list[dict]) -> str:
-    """Short table for the CI job summary. Scores below 85 are marked, not enforced."""
+    """Short table for the CI job summary. Each Lighthouse cell shows the score and the
+    `MIN_LIGHTHOUSE_MOBILE` threshold; a score below it is marked and fails the job (US-3.8)."""
     lines = [
-        "| pakiet | axe 360 (kryt./poważne/umiark./drobne) | axe 1440 | Lighthouse | LCP ms "
-        "| ocena zrzutów |",
+        "| pakiet | axe 360 (kryt./poważne/umiark./drobne) | axe 1440 | Lighthouse (wynik / próg) "
+        "| LCP ms | ocena zrzutów |",
         "|---|---|---|---|---|---|",
     ]
     for r in results:
         lh = r["lighthouse"]
         if lh.get("status") == OK:
-            mark = " ⚠️" if lh["performance"] < LIGHTHOUSE_WARN_BELOW else ""
-            score, lcp = f"{lh['performance']}{mark}", str(lh["lcp_ms"])
+            mark = " ⚠️" if lh["performance"] < MIN_LIGHTHOUSE_MOBILE else ""
+            score = f"{lh['performance']} / {MIN_LIGHTHOUSE_MOBILE}{mark}"
+            lcp = str(lh["lcp_ms"])
         else:
-            score, lcp = NO_MEASUREMENT, "-"
+            score, lcp = f"{NO_MEASUREMENT} / {MIN_LIGHTHOUSE_MOBILE}", "-"
         lines.append(
             f"| {r['slug']} | {_axe_cell(r['axe'].get('360', {}))} | "
             f"{_axe_cell(r['axe'].get('1440', {}))} | {score} | {lcp} | "

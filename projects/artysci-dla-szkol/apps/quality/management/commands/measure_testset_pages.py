@@ -15,8 +15,9 @@ class Command(BaseCommand):
         "axe violations, a Lighthouse mobile score with LCP and a screenshot review by a vision "
         "model. Needs a running server on the same database (--base-url), QUALITY_LAB_ENABLED "
         "and Playwright. With --run the metrics are stored for that evaluation run. Exits "
-        "non-zero when a package has no axe or Lighthouse result or a critical axe violation. "
-        "With --key-file the review uses the real OpenRouter client (spends money)."
+        "non-zero when a package has no axe or Lighthouse result, a critical axe violation or a "
+        "Lighthouse mobile score below 85 (US-3.8). With --key-file the review uses the real "
+        "OpenRouter client (spends money)."
     )
 
     def add_arguments(self, parser):
