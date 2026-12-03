@@ -747,8 +747,9 @@ running server that uses the same database. Needs `QUALITY_LAB_ENABLED` and, for
   axe: {"360"|"1440": {status, violations: [{id, impact, help, nodes}], by_impact}}, lighthouse:
   {status, performance, lcp_ms} or {status, reason}, screenshots, review: {status, reason,
   viewports, call_ids, cost_usd}}]}`) and `summary.md` in the output folder.
-- **Exit code.** Non-zero when a package has no axe or Lighthouse result or a critical axe
-  violation. Scores below 85 are shown (⚠️), not enforced (US-3.8).
+- **Exit code.** Non-zero when a package has no axe or Lighthouse result, a critical axe
+  violation or a Lighthouse mobile score below **85** (`MIN_LIGHTHOUSE_MOBILE`); a low score fails
+  the job (US-3.8). The summary shows each score next to that threshold.
 - **CI.** `.github/workflows/artysci-dla-szkol-pages.yml` runs it with the fake AI client on pull
   requests that touch `apps/profiles/`, `apps/quality/`, `static/profiles/` or `templates/base.html`
   (and by hand): job summary table, JSON report and screenshots as an artifact.

@@ -152,7 +152,40 @@ def test_lighthouse_reads_the_report_of_a_later_attempt():
     table = pagemetrics.markdown_table(
         [{"slug": "a", "axe": {}, "lighthouse": result, "review": {"status": "brak oceny"}}]
     )
-    assert "84 ⚠️" in table
+    assert "84 / 85 ⚠️" in table
+
+
+# --- Lighthouse mobile threshold (US-3.8) --------------------------------------------------
+
+FIXTURES = Path(__file__).parent / "fixtures" / "page-metrics"
+
+
+def stored_report(name: str) -> dict:
+    return json.loads((FIXTURES / name).read_text("utf-8"))
+
+
+def test_a_stored_report_below_85_fails_with_the_package_and_score():
+    packages = stored_report("score-84.json")["packages"]
+    assert pagemetrics.failures(packages) == [
+        f"{SLUG}: Lighthouse: 84 < {pagemetrics.MIN_LIGHTHOUSE_MOBILE} (mobile performance)"
+    ]
+    table = pagemetrics.markdown_table(packages)
+    assert f"| {SLUG} |" in table
+    assert "84 / 85 ⚠️" in table
+
+
+def test_a_stored_report_at_85_passes_and_shows_the_threshold():
+    packages = stored_report("score-85.json")["packages"]
+    assert pagemetrics.failures(packages) == []
+    table = pagemetrics.markdown_table(packages)
+    assert "85 / 85" in table and "⚠️" not in table
+
+
+def test_a_stored_report_with_brak_pomiaru_still_fails_as_before():
+    packages = stored_report("missing.json")["packages"]
+    problems = pagemetrics.failures(packages)
+    assert len(problems) == 1 and "brak pomiaru" in problems[0] and "npx" in problems[0]
+    assert "brak pomiaru / 85" in pagemetrics.markdown_table(packages)
 
 
 def test_a_missing_node_is_brak_pomiaru_not_a_score():
@@ -388,6 +421,25 @@ def test_a_critical_violation_makes_the_command_fail_after_writing_the_report(
     with pytest.raises(CommandError, match="measurement problem"):
         command(tmp_path, "--package", SLUG)
     assert (tmp_path / "out" / "page-metrics.json").exists()
+
+
+def test_the_command_fails_below_the_lighthouse_mobile_minimum_and_names_it(tmp_path, monkeypatch):
+    result = stored_report("score-84.json")["packages"][0]
+    monkeypatch.setattr(pagemetrics, "measure_package", lambda *a, **k: result)
+    out, err = StringIO(), StringIO()
+    with pytest.raises(CommandError, match="measurement problem"):
+        call_command(
+            "measure_testset_pages",
+            "--output",
+            str(tmp_path / "out"),
+            "--package",
+            SLUG,
+            stdout=out,
+            stderr=err,
+        )
+    assert SLUG in err.getvalue() and "84" in err.getvalue()
+    summary = (tmp_path / "out" / "summary.md").read_text("utf-8")
+    assert "84 / 85" in summary and "⚠️" in summary
 
 
 def test_the_command_with_a_run_writes_the_evaluation_report_and_refuses_a_second_time(
