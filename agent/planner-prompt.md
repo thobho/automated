@@ -51,6 +51,12 @@ Plan exactly those stories: one main issue per story, plus chore issues split of
 - Don't put secrets, keys or personal data into an issue.
 - If a story is too vague to turn into testable criteria, don't guess: create one issue titled
   `Decision needed: <story id> <topic>` labelled `owner:todo` and `project:<project>`, with the specific
-  questions, and plan the other stories.
+  questions, and plan the other stories. Give every question 2-4 options and mark one
+  `**Recommended:**` with a one-line reason (prefer the simplest, most reversible option that fits the
+  project's decisions): if the owner does not reply in 24 h, the operator adopts the recommended options.
+- Before planning a story, look for a **closed** `Decision needed: <story id> ...` issue
+  (`gh issue list --state closed --search "Decision needed <story id> in:title"`). Its comments hold the
+  answers (the owner's, or the operator's "default adopted"; the owner's latest reply wins): follow them,
+  cite the issue in **Decisions**, and put what they leave for later in **Out of scope**.
 
 End with a short reply: the issue numbers created with their story ids, and anything you left for the owner.
