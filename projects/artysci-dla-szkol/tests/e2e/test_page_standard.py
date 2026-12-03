@@ -1,6 +1,10 @@
 """Page quality standard in a real browser (T48, US-3.8): a held generation shows the neutral
 „Profil czeka na przegląd” (no scores, quotes or reviewer text), and a page version made without a
-passed standard cannot be published (the blocker links to the generation screen)."""
+passed standard cannot be published (the blocker links to the generation screen).
+
+Cleanup: the fixture ends the artist's session afterwards. The seeded rows stay in the database,
+as in test_generation.py: a `Generation` cannot be deleted (registry, D107) and protects its
+artist. The data is synthetic (`example.invalid`, a fresh address per run)."""
 
 import uuid
 
@@ -43,8 +47,14 @@ def _seed():
 
 @pytest.fixture
 def seeded(django_db_blocker):
+    from django.contrib.sessions.models import Session
+
     with django_db_blocker.unblock():
-        yield _seed()
+        artist, cookie_name, cookie_value = _seed()
+        try:
+            yield artist, cookie_name, cookie_value
+        finally:
+            Session.objects.filter(session_key=cookie_value).delete()
 
 
 def _hold(artist):

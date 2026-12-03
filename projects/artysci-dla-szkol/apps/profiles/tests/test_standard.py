@@ -188,9 +188,7 @@ def test_events_hold_only_codes(artist, fake):
     fake.review = valid_review(ton=1, jezyk=2)
     run(artist)
     failed = Event.objects.get(name="page_standard_failed")
-    assert failed.properties["codes"] == ["score_jezyk", "score_ton"] or set(
-        failed.properties["codes"]
-    ) == {"score_jezyk", "score_ton"}
+    assert set(failed.properties["codes"]) == {"score_jezyk", "score_ton"}
     assert "Opis" not in json.dumps(failed.properties)
 
 
@@ -205,8 +203,6 @@ def test_a_section_goes_through_the_same_check(artist, fake):
     done = sections.run_section(record.pk, "about")
     assert done.status == Generation.Status.REVIEW and codes(done) == ["score_uczciwosc"]
     assert PageVersion.objects.count() == 1  # the artist keeps the current version
-    web = Client()
-    web.force_login(artist.user)
 
 
 def test_a_passing_section_makes_a_version(artist, fake):
@@ -247,6 +243,61 @@ def test_an_edit_counts_through_the_generation_it_came_from(fake):
     pages.edit_field(artist, "about", "Nowy opis ręczny.")
     assert pages.current_version(artist).generation_id is None
     assert "standard" not in [b.key for b in publication.publication_blockers(artist)]
+
+
+def _pre_standard_version(artist):
+    """A `gotowa` generation as it was made before T48: no standard result in its report."""
+    record = quality.start_generation(artist, "manual", generation.COMPONENTS)
+    old = quality.finish_generation(
+        record, valid_profile(), [], 0, Generation.Status.READY, report={"ok": True}
+    )
+    return pages.record_generated(old)
+
+
+def _blockers(artist):
+    return [b.key for b in publication.publication_blockers(artist)]
+
+
+def test_restoring_a_pre_standard_version_is_a_blocker(fake):
+    artist = make_seed_artist()
+    v1 = _pre_standard_version(artist)
+    run(artist)  # v2 passes the standard
+    assert "standard" not in _blockers(artist)
+    restored = pages.restore(artist, v1.number)
+    assert restored.generation_id == v1.generation_id
+    assert not pages.standard_passed(artist, restored)
+    assert "standard" in _blockers(artist)
+    pages.edit_field(artist, "about", "Nowy opis ręczny.")  # an edit on top keeps the blocker
+    assert "standard" in _blockers(artist)
+
+
+def test_restoring_a_passed_version_stays_publishable(fake):
+    artist = make_seed_artist()
+    v1 = run(artist)
+    _pre_standard_version(artist)
+    assert "standard" in _blockers(artist)
+    first = PageVersion.objects.get(generation=v1, source=PageVersion.Source.GENERATED)
+    pages.edit_field(artist, "about", "Opis po pierwszej wersji.")
+    pages.restore(artist, first.number)
+    assert "standard" not in _blockers(artist)
+    assert pages.record_generated(v1) == first  # still idempotent with a restored copy
+
+
+def test_restoring_an_edit_counts_through_its_own_origin(fake):
+    artist = make_seed_artist()
+    _pre_standard_version(artist)
+    edited = pages.edit_field(artist, "about", "Opis przed standardem.")
+    run(artist)
+    pages.restore(artist, edited.number)
+    assert "standard" in _blockers(artist)
+
+
+def test_a_restored_version_whose_origin_is_gone_is_a_blocker(fake):
+    artist = make_seed_artist()
+    run(artist)
+    restored = pages.restore(artist, 1)
+    PageVersion.objects.filter(pk=restored.pk).update(generation=None)
+    assert "standard" in _blockers(artist)
 
 
 def test_a_version_without_any_generation_is_a_blocker(fake):

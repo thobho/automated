@@ -15,6 +15,7 @@ import copy
 import re
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
@@ -196,20 +197,20 @@ def current_content(artist: Artist) -> tuple[dict, list[str]]:
 
 def standard_passed(artist: Artist, version: PageVersion | None) -> bool:
     """US-3.8: the page text comes from a generation that passed the quality standard or that an
-    admin approved. An edit or restore has no generation of its own: it counts through the
-    nearest earlier version made by one (re-scoring the artist's own edits is a later story).
-    A version without any such generation, or made before the standard existed, fails."""
+    admin approved. An edit has no generation of its own: it counts through the nearest earlier
+    version made by one (re-scoring the artist's own edits is a later story). A restored version
+    carries the generation its text came from (see `restore`), so the walk stops there; a
+    restored version without one fails. A version made before the standard existed fails."""
     if version is None:
         return False
     origin = (
-        PageVersion.objects.filter(
-            artist=artist, number__lte=version.number, generation__isnull=False
-        )
+        PageVersion.objects.filter(artist=artist, number__lte=version.number)
+        .filter(Q(generation__isnull=False) | Q(source=PageVersion.Source.RESTORED))
         .select_related("generation")
         .order_by("-number")
         .first()
     )
-    if origin is None:
+    if origin is None or origin.generation is None:
         return False
     generation = origin.generation
     if ((generation.report or {}).get("standard") or {}).get("passed") is True:
@@ -269,7 +270,11 @@ def record_generated(generation: Generation) -> PageVersion | None:
     the artist's text. Safe to call twice for the same run."""
     if generation.status != Generation.Status.READY or not isinstance(generation.result, dict):
         return None
-    existing = PageVersion.objects.filter(generation=generation).first()
+    existing = (
+        PageVersion.objects.filter(generation=generation)
+        .exclude(source=PageVersion.Source.RESTORED)
+        .first()
+    )
     if existing is not None:
         return existing
     old, locks = current_content(generation.artist)
@@ -328,7 +333,25 @@ def restore(artist: Artist, number: int) -> PageVersion:
     Raises `PageVersion.DoesNotExist` for a number the artist does not have."""
     old = PageVersion.objects.get(artist=artist, number=number)
     locks = current_content(artist)[1]
-    return create_version(artist, copy.deepcopy(old.content), PageVersion.Source.RESTORED, locks)
+    return create_version(
+        artist,
+        copy.deepcopy(old.content),
+        PageVersion.Source.RESTORED,
+        locks,
+        generation=_origin_generation(artist, old),
+    )
+
+
+def _origin_generation(artist: Artist, version: PageVersion) -> Generation | None:
+    """US-3.8: the generation the text of `version` came from, so a restored version is judged
+    by its own origin and not by a newer passing run. None when that origin is gone."""
+    origin = (
+        PageVersion.objects.filter(artist=artist, number__lte=version.number)
+        .filter(Q(generation__isnull=False) | Q(source=PageVersion.Source.RESTORED))
+        .order_by("-number")
+        .first()
+    )
+    return origin.generation if origin is not None else None
 
 
 # --- preview -------------------------------------------------------------------------------------
