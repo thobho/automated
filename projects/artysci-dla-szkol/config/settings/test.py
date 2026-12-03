@@ -5,12 +5,15 @@ Set DATABASE_URL to run the suite against PostgreSQL (CI will do this).
 
 from .base import *  # noqa: F403
 from .env import env
+from .guard import refuse_dev_instance_database
 
 DEBUG = False
 SECRET_KEY = "test-only-insecure-key"
 ALLOWED_HOSTS = ["testserver", "localhost", "127.0.0.1"]
 
-DATABASES = {"default": env.db("DATABASE_URL", default="sqlite://:memory:")}
+DATABASE_URL = env.str("DATABASE_URL", default="sqlite://:memory:")
+refuse_dev_instance_database(DATABASE_URL)
+DATABASES = {"default": env.db_url_config(DATABASE_URL)}
 
 if DATABASES["default"]["ENGINE"].endswith("sqlite3"):  # noqa: F405
     # Procrastinate's schema is PostgreSQL-only SQL; its tables are not built on SQLite.
