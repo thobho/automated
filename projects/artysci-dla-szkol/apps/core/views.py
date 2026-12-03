@@ -6,7 +6,7 @@ from django.views.decorators.cache import cache_control, never_cache
 from django.views.decorators.http import require_GET
 from django.views.generic import TemplateView
 
-from . import design, media, services
+from . import design, home, media, services
 
 
 def _json(result: dict[str, str]) -> JsonResponse:
@@ -49,7 +49,12 @@ def private_media(request, token: str):
 
 
 class HomeView(TemplateView):
+    """`/` (US-12.3): the home page for schools and artists, with a teaser of the catalog."""
+
     template_name = "core/home.html"
+
+    def get_context_data(self, **kwargs):
+        return {**super().get_context_data(**kwargs), **home.home_context()}
 
 
 @never_cache

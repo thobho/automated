@@ -19,7 +19,8 @@ def _seed():
     from apps.profiles.tests.test_publication import make_ready
     from apps.trust import services as trust
 
-    tag = uuid.uuid4().hex[:8]
+    # Letters only: random digits in the name can read as a phone number and block publishing (D9).
+    tag = "".join(chr(97 + int(c, 16)) for c in uuid.uuid4().hex[:8])
     artist = publication.publish(make_ready(f"e2e-inbox-{tag}@example.invalid", f"Zespol{tag}"))
     school = make_institution_member(f"e2e-inbox-szkola-{tag}@example.invalid")
     member = InstitutionMember.objects.get(user=school)
