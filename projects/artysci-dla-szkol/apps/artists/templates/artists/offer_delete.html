@@ -4,11 +4,13 @@
 {% block title %}{% translate "Usunąć ofertę?" %} – {% translate "Artyści dla szkół" %}{% endblock %}
 
 {% block content %}
+<div class="page">
   <h1>{% translate "Usunąć ofertę?" %}</h1>
-  <p>{% blocktranslate with title=offer.title %}Oferta „{{ title }}” zostanie usunięta razem z plakatem. Tego nie można cofnąć.{% endblocktranslate %}</p>
-  <form method="post" action="{% url 'artists:offer_delete' offer.pk %}">
+  <p class="page__lead panel-lead">{% blocktranslate with title=offer.title %}Oferta „{{ title }}” zostanie usunięta razem z plakatem. Tego nie można cofnąć.{% endblocktranslate %}</p>
+  <form class="panel-actions" method="post" action="{% url 'artists:offer_delete' offer.pk %}">
     {% csrf_token %}
-    <button type="submit">{% translate "Tak, usuń ofertę" %}</button>
+    <button class="button button--danger" type="submit">{% translate "Tak, usuń ofertę" %}</button>
+    <a class="button button--secondary" href="{% url 'artists:offers' %}">{% translate "Nie, wróć do listy ofert" %}</a>
   </form>
-  <p><a href="{% url 'artists:offers' %}">{% translate "Nie, wróć do listy ofert" %}</a></p>
+</div>
 {% endblock %}

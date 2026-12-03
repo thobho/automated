@@ -31,6 +31,8 @@
   <link rel="stylesheet" href="{% static 'profiles/themes.css' %}">
   <link rel="stylesheet" href="{% static 'profiles/page.css' %}">
   <script src="{% static 'profiles/page.js' %}" defer></script>
+  {# The owner's editor (T74) has its own small, scoped stylesheet on the same tokens. #}
+  {% if editor is not None %}<link rel="stylesheet" href="{% static 'core/editor.css' %}">{% endif %}
 {% endblock %}
 
 {# First thing in the tab order (US-3.6); the target takes focus without being a tab stop. #}
