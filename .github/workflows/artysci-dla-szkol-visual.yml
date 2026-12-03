@@ -1,6 +1,3 @@
-# STAGED by T77 (#268): workers may not write .github/workflows/. The owner session moves this file to
-# .github/workflows/artysci-dla-szkol-visual.yml (git mv, delete this comment block, commit).
-#
 # Visual gate (US-12.8): on a PR that changes templates or styles, run the six-page screenshot test
 # (tests/e2e/test_visual_gate.py) at 360 and 1440 px and upload the screenshots as `screens-<sha>`.
 # The test fails on horizontal overflow or a critical axe violation and names the page.

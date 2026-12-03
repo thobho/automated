@@ -1468,7 +1468,7 @@ belongs to the artist and is published).
 
 ### Visual gate (US-12.8, T77)
 
-`tests/e2e/test_visual_gate.py` opens six pages (home, catalog, login, one wizard step, the inquiry form, the artist inbox) at 360 and 1440 px, saves full-page screenshots to `e2e-screenshots/visual/` and fails, naming the page, on horizontal overflow or a critical axe violation (a deliberately overflowing fixture page proves it). Run: `uv sync --group e2e && uv run pytest tests/e2e/test_visual_gate.py --base-url http://127.0.0.1:8000`. The CI workflow (runs only when `templates/`, `apps/*/templates/` or `static/` change; uploads artefact `screens-<sha>`) is staged in `docs/ci/artysci-dla-szkol-visual.yml` until the owner moves it to `.github/workflows/`. No pixel-diff baselines: the reviewer judges the screens (see CLAUDE.md).
+`tests/e2e/test_visual_gate.py` opens six pages (home, catalog, login, one wizard step, the inquiry form, the artist inbox) at 360 and 1440 px, saves full-page screenshots to `e2e-screenshots/visual/` and fails, naming the page, on horizontal overflow or a critical axe violation (a deliberately overflowing fixture page proves it). Run: `uv sync --group e2e && uv run pytest tests/e2e/test_visual_gate.py --base-url http://127.0.0.1:8000`. The CI workflow (runs only when `templates/`, `apps/*/templates/` or `static/` change; uploads artefact `screens-<sha>`) is `.github/workflows/artysci-dla-szkol-visual.yml`. No pixel-diff baselines: the reviewer judges the screens (see CLAUDE.md).
 
 ### Page quality standard (US-3.8, T48, D149)
 
