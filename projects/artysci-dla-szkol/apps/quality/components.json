@@ -1,11 +1,11 @@
 {
-  "instructions:page_screenshot_review": {
-    "0.1": "d8053691159862bb733d64897123d5cec6fc015ab00740c2ac6805690fb2801d"
-  },
   "catalog:error_catalog": {
     "0.1": "04daea7a94aa38ab132427d845a90e13e89fd23447422c90a090a872a04021e7",
     "0.2": "aab42622203830e46c0689733b67232b4455dd456e9afd2b399b390234fc829a",
     "0.3": "2536f5e84564cd3d62fb6ef5bd52189dfc673b117b9a373799d53e3217b23f4e"
+  },
+  "instructions:page_screenshot_review": {
+    "0.1": "d8053691159862bb733d64897123d5cec6fc015ab00740c2ac6805690fb2801d"
   },
   "instructions:profile_draft": {
     "0.2": "e481357844f1d8ff0a5b7f96293812368f20a51d6f81ae9bb6e7282797d30473",
@@ -24,6 +24,9 @@
   },
   "schema:profile_review": {
     "0.1": "8963cded7dfec073926ea4cdf8bebc538a5ed174df678e56c29507b382e7ad2b"
+  },
+  "template:profile_page": {
+    "0.1": "dc94ec648ca056dd903261aa81e13749ee77567ed5bd4ae51d609aa3e3c95dbd"
   },
   "validator:profile_checks": {
     "0.1": "939870e5a4d3bd68df108dd5c288173cf8397cfeb4d337ebd2e4b36da160b1ab",
