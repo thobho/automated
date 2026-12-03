@@ -38,3 +38,5 @@ CONTACT_EMAIL = ""
 
 # Tests of the quality lab (test set) run with it on; tests of the switch turn it off.
 QUALITY_LAB_ENABLED = True
+# `manage.py seed` and its demo artists run in tests; the refusal test turns this off.
+DEMO_DATA_ENABLED = True

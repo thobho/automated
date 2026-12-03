@@ -26,6 +26,7 @@ from .filters import Filters
 from .models import CatalogEntry
 
 PAGE_SIZE = 24
+TEASER_SIZE = 6  # cards on the home page (US-12.3)
 _PHOTO_MAX_WIDTH = 480  # shown size of a card photo when the stored size is unknown
 _PHOTO_FALLBACK = (480, 360)
 
@@ -283,6 +284,27 @@ def ranked_queryset(narrowed, text: str = ""):
     )
 
 
+def _ranked(narrowed, text: str = ""):
+    if _order_in_database():
+        return ranked_queryset(narrowed, text)
+    return ranked_ids(narrowed, text)  # SQLite (local test fallback): no SHA-256 in SQL
+
+
+def _cards(ids: list[int]) -> list[Card]:
+    """Cards for the row ids, in the order given (a row removed meanwhile is skipped)."""
+    rows = CatalogEntry.objects.select_related("artist").in_bulk(ids)
+    entries = [rows[pk] for pk in ids if pk in rows]
+    photos = _photos(entries)
+    return [_card(entry, photos) for entry in entries]
+
+
+def teaser_cards(limit: int = TEASER_SIZE) -> list[Card]:
+    """Up to `limit` published artists for the home page (US-12.3): the first cards of the
+    unfiltered catalog in the same D16 order, so the home page never shows anyone the catalog
+    would hide. An empty list when nobody is published."""
+    return _cards(list(_ranked(public_entries())[:limit]))
+
+
 def cards_page(raw_number: str | None, filters: Filters | None = None) -> CardsPage | None:
     """The cards of one page; `raw_number` is the `?strona=` text (None = page 1), `filters` the
     parsed filters of US-4.2. None for anything that is not a page that exists."""
@@ -292,21 +314,13 @@ def cards_page(raw_number: str | None, filters: Filters | None = None) -> CardsP
         return None
     filters = filters or Filters()
     narrowed = filters_module.apply(public_entries(), filters)
-    if _order_in_database():
-        ranked = ranked_queryset(narrowed, filters.q)
-    else:  # SQLite (local test fallback): no SHA-256 in SQL, so the order is made in Python
-        ranked = ranked_ids(narrowed, filters.q)
-    paginator = Paginator(ranked, PAGE_SIZE)
+    paginator = Paginator(_ranked(narrowed, filters.q), PAGE_SIZE)
     try:
         page = paginator.page(int(raw_number))
     except EmptyPage:
         return None
-    page_ids = list(page.object_list)
-    rows = CatalogEntry.objects.select_related("artist").in_bulk(page_ids)
-    entries = [rows[pk] for pk in page_ids if pk in rows]
-    photos = _photos(entries)
     return CardsPage(
-        cards=[_card(entry, photos) for entry in entries],
+        cards=_cards(list(page.object_list)),
         number=page.number,
         pages=paginator.num_pages,
         total=paginator.count,

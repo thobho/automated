@@ -28,7 +28,8 @@ def _seed():
     from apps.profiles.tests.test_publication import make_ready
     from apps.trust import services as trust
 
-    tag = uuid.uuid4().hex[:8]
+    # Letters only: "Zespol1" + 8 random digits reads as a phone number and blocks publishing (D9).
+    tag = "".join(chr(97 + int(c, 16)) for c in uuid.uuid4().hex[:8])
     artists = [
         publication.publish(make_ready(f"e2e-dec-{i}-{tag}@example.invalid", f"Zespol{i}{tag}"))
         for i in (1, 2)

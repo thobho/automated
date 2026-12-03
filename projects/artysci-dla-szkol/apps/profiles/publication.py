@@ -234,9 +234,13 @@ def _save_snapshot(artist: Artist, draft: _Draft) -> None:
     )
 
 
-def publish(artist: Artist, actor=None) -> Artist:
+def publish(artist: Artist, actor=None, *, notify_email: bool = True) -> Artist:
     """First publication or republication after a withdrawal. Raises `PublicationRefused` with
-    the blockers (the state stays as it was) or when the page is already published."""
+    the blockers (the state stays as it was) or when the page is already published.
+
+    `notify_email=False` skips the publication e-mail; the synthetic seed uses it so a demo run
+    does not fill the outbox (D57). The page, snapshot and catalog row are the same.
+    """
     with transaction.atomic():
         artist = _locked(artist)
         if artist.publication_status == PublicationStatus.PUBLISHED:
@@ -251,7 +255,8 @@ def publish(artist: Artist, actor=None) -> Artist:
         listing.sync(artist, refresh_completeness=True)
         props = {"profile_id": artist.pk, "completeness_percent": completeness_percent(artist)}
         analytics.track("profile_published", actor=actor, obj=artist, **props)
-        _notify(artist, withdrawn=False, at=artist.published_at)
+        if notify_email:
+            _notify(artist, withdrawn=False, at=artist.published_at)
     return artist
 
 

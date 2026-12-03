@@ -696,6 +696,26 @@ Po zatwierdzeniu E10 kończymy krok 3: mamy 11 epików funkcjonalnych (E1–E11)
 
 ---
 
+## E12 Wygląd i pierwsze wrażenie (D142, przed resztą M2)
+
+Cel: serwis, który można pokazać dyrektorowi szkoły i artyście bez tłumaczenia, że „to jeszcze wersja robocza”. Każdy ekran korzysta z jednego systemu wyglądu, a zmiany wyglądu są oceniane na zrzutach ekranu.
+
+**US-12.1 System wyglądu.** Jeden arkusz stylów dla całego serwisu: zmienne (kolory, typografia, odstępy, promienie, cienie), skala typograficzna z lokalnym fontem (D11), komponenty: przyciski (główny, drugorzędny, tekstowy, niebezpieczny), pola formularzy z błędami i podpowiedziami, pola wyboru, karty, komunikaty, odznaki, tabele, paginacja, puste stany, kroki kreatora. Strona przeglądu komponentów dostępna tylko w dev. Test kontrastu WCAG AA dla par kolorów. Strona artysty zachowuje motywy z T33.
+
+**US-12.2 Szkielet strony.** Nagłówek z logo typograficznym i menu (Katalog, Dla szkół, Dla artystów, Zaloguj; po zalogowaniu menu konta i licznik zapytań), menu mobilne bez skryptów inline, link „przejdź do treści”, widoczny fokus, stopka z dokumentami prawnymi i krótkim opisem serwisu, komunikaty systemowe w jednym stylu.
+
+**US-12.3 Strona główna.** Odpowiada w kilka sekund na pytanie „co to jest i co mogę tu zrobić”: część dla szkół (znajdź artystę na wydarzenie, profilaktykę, warsztaty; przycisk do katalogu i formularza zapytania), część dla artystów (załóż profil, AI pomoże przygotować stronę), „jak to działa” w trzech krokach, podgląd kilku opublikowanych artystów, wyjaśnienie, co oznacza weryfikacja (D31). Bez obietnic, których serwis nie spełnia.
+
+**US-12.4 Strony publiczne w nowym wyglądzie.** Katalog (filtry, karty, brak wyników, paginacja), logowanie i wpisywanie kodu, rejestracja artysty i placówki, dokumenty prawne, strona 403 i 404.
+
+**US-12.5 Panel i kreator artysty w nowym wyglądzie.** Kroki kreatora z postępem, formularze, wgrywanie materiałów, oferty, podgląd i edycja strony, lista braków z wynikiem kompletności, skrzynka zapytań.
+
+**US-12.6 Strona placówki i zapytania w nowym wyglądzie.** Formularz zapytania, potwierdzenia, porównanie ofert, decyzja placówki, ustawienia konta.
+
+**US-12.7 Dane pokazowe.** Kilkunastu realistycznych syntetycznych artystów w różnych województwach i rodzajach, z opublikowanymi stronami i obrazami poglądowymi bez osób (np. generowane lokalnie abstrakcyjne plakaty), tak aby katalog i strona główna nie wyglądały na puste. Tylko dane `example.invalid`, nigdy w produkcji.
+
+**US-12.8 Bramka wizualna.** Zrzuty ekranu kluczowych stron (strona główna, katalog, logowanie, krok kreatora, formularz zapytania, skrzynka) w 360 i 1440 px przy każdym PR, który zmienia szablony lub style, jako artefakt CI; recenzent ocenia je według `web-design-guidelines` i D142.
+
 ## E0 Fundament (wersja EC2, część chmurowa zawieszona przez D91)
 
 

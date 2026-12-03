@@ -32,3 +32,5 @@ SAFE_FETCH_ALLOW_LOOPBACK = env.bool("SAFE_FETCH_ALLOW_LOOPBACK", default=False)
 
 # The quality lab (synthetic test set, US-11.2) is on in development.
 QUALITY_LAB_ENABLED = env.bool("QUALITY_LAB_ENABLED", default=True)
+# Synthetic demo data for `manage.py seed` (E12/US-12.7) is on in development.
+DEMO_DATA_ENABLED = env.bool("DEMO_DATA_ENABLED", default=True)
