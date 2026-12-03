@@ -1,8 +1,10 @@
 {% load i18n %}
 {% if percent is not None %}
-  <p data-completeness="{{ percent }}">
-    {% translate "Kompletność profilu" %}: <strong>{{ percent }}%</strong>
+  <div class="completeness" data-completeness="{{ percent }}">
+    <p class="completeness__label">
+      {% translate "Kompletność profilu" %}: <strong>{{ percent }}%</strong>
+    </p>
     <progress max="100" value="{{ percent }}" aria-label="{% translate 'Kompletność profilu' %}">{{ percent }}%</progress>
     <a href="{% url 'profiles:gaps' %}">{% translate "Zobacz braki" %}{% if open %} ({{ open }}){% endif %}</a>
-  </p>
+  </div>
 {% endif %}

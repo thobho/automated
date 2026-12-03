@@ -4,50 +4,63 @@
 {% block title %}{% translate "Zapytania od placówek" %} – {% translate "Artyści dla szkół" %}{% endblock %}
 
 {% block content %}
+<div class="page">
   <h1>{% translate "Zapytania od placówek" %}</h1>
 
-  <form method="get" action="{% url 'inquiries:inbox' %}" id="inbox-filter">
-    <label for="status">{% translate "Status" %}</label>
-    <select name="status" id="status">
-      <option value="">{% translate "Wszystkie" %}</option>
-      {% for value, label in statuses %}
-        <option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>
-      {% endfor %}
-    </select>
-    <button type="submit">{% translate "Filtruj" %}</button>
+  <form class="inbox-filter" method="get" action="{% url 'inquiries:inbox' %}" id="inbox-filter">
+    <div class="field">
+      <label class="field__label" for="status">{% translate "Status" %}</label>
+      <select class="select" name="status" id="status">
+        <option value="">{% translate "Wszystkie" %}</option>
+        {% for value, label in statuses %}
+          <option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button class="button button--secondary" type="submit">{% translate "Filtruj" %}</button>
   </form>
 
   {% if page.object_list %}
-    <ul id="inbox-list">
+    <ul class="inbox-list" id="inbox-list">
       {% for row in page.object_list %}
         <li class="inquiry-row{% if not row.read_at %} unread{% endif %}">
           <h2>
             <a href="{% url 'inquiries:received' row.inquiry_id %}">{{ row.inquiry.institution.name }}</a>
           </h2>
-          {% if not row.read_at %}<p><strong class="unread-mark">● {% translate "Nieprzeczytane" %}</strong></p>{% endif %}
-          <p class="verification">
-            {% if row.inquiry.institution.verification_status == "verified" %}{% translate "Placówka zweryfikowana" %}{% else %}{% translate "Placówka niezweryfikowana" %}{% endif %}
-          </p>
-          <ul>
-            <li>{% translate "Termin" %}: {% if row.inquiry.date_kind == "flexible" %}{% translate "elastycznie" %}{% elif row.inquiry.date_from %}{{ row.inquiry.date_from|date:"j E Y" }}{% if row.inquiry.date_to %} – {{ row.inquiry.date_to|date:"j E Y" }}{% endif %}{% endif %}</li>
-            <li>{% translate "Miejsce" %}: {{ row.inquiry.place }}</li>
-            <li>{% translate "Liczba dzieci" %}: {{ row.inquiry.children_count }}</li>
-            {% if row.artist_count > 1 %}<li class="artist-count">{% blocktranslate with n=row.artist_count %}wysłane do {{ n }} artystów{% endblocktranslate %}</li>{% endif %}
-            <li>{% translate "Status" %}: <span class="status">{{ row.get_status_display }}</span></li>
-          </ul>
+          <div class="inquiry-badges">
+            {% if not row.read_at %}<strong class="badge badge--accent unread-mark">● {% translate "Nieprzeczytane" %}</strong>{% endif %}
+            {% if row.inquiry.institution.verification_status == "verified" %}
+              <span class="badge badge--success verification">{% translate "Placówka zweryfikowana" %}</span>
+            {% else %}
+              <span class="badge verification">{% translate "Placówka niezweryfikowana" %}</span>
+            {% endif %}
+            <span class="badge badge--secondary status">{{ row.get_status_display }}</span>
+          </div>
+          <dl class="inquiry-facts">
+            <dt>{% translate "Termin" %}</dt>
+            <dd>{% if row.inquiry.date_kind == "flexible" %}{% translate "elastycznie" %}{% elif row.inquiry.date_from %}{{ row.inquiry.date_from|date:"j E Y" }}{% if row.inquiry.date_to %} – {{ row.inquiry.date_to|date:"j E Y" }}{% endif %}{% endif %}</dd>
+            <dt>{% translate "Miejsce" %}</dt>
+            <dd>{{ row.inquiry.place }}</dd>
+            <dt>{% translate "Liczba dzieci" %}</dt>
+            <dd>{{ row.inquiry.children_count }}</dd>
+          </dl>
+          {% if row.artist_count > 1 %}<p class="card__meta artist-count">{% blocktranslate with n=row.artist_count %}wysłane do {{ n }} artystów{% endblocktranslate %}</p>{% endif %}
         </li>
       {% endfor %}
     </ul>
     {% if page.has_other_pages %}
-      <nav aria-label="{% translate 'Strony' %}">
-        {% if page.has_previous %}<a href="?{% if status %}status={{ status }}&amp;{% endif %}page={{ page.previous_page_number }}" rel="prev">{% translate "Poprzednia" %}</a>{% endif %}
+      <nav class="pager" aria-label="{% translate 'Strony' %}">
+        {% if page.has_previous %}<a class="button button--secondary button--sm" href="?{% if status %}status={{ status }}&amp;{% endif %}page={{ page.previous_page_number }}" rel="prev">{% translate "Poprzednia" %}</a>{% endif %}
         <span>{% blocktranslate with n=page.number total=page.paginator.num_pages %}Strona {{ n }} z {{ total }}{% endblocktranslate %}</span>
-        {% if page.has_next %}<a href="?{% if status %}status={{ status }}&amp;{% endif %}page={{ page.next_page_number }}" rel="next">{% translate "Następna" %}</a>{% endif %}
+        {% if page.has_next %}<a class="button button--secondary button--sm" href="?{% if status %}status={{ status }}&amp;{% endif %}page={{ page.next_page_number }}" rel="next">{% translate "Następna" %}</a>{% endif %}
       </nav>
     {% endif %}
   {% else %}
-    <p id="inbox-empty">
-      {% if status %}{% translate "Brak zapytań o tym statusie." %}{% else %}{% translate "Nie masz jeszcze żadnych zapytań. Gdy placówka wyśle do Ciebie zapytanie, pojawi się tutaj." %}{% endif %}
-    </p>
+    <div class="empty-state" id="inbox-empty">
+      <p class="empty-state__title">
+        {% if status %}{% translate "Brak zapytań o tym statusie." %}{% else %}{% translate "Nie masz jeszcze żadnych zapytań. Gdy placówka wyśle do Ciebie zapytanie, pojawi się tutaj." %}{% endif %}
+      </p>
+    </div>
   {% endif %}
+</div>
 {% endblock %}

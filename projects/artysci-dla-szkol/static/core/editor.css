@@ -1,0 +1,50 @@
+/* Owner-only editor above the artist page preview (US-12.5). The artist page keeps its own
+   themes, so this file is self-contained and every rule is scoped to .editor. Tokens only. */
+
+.editor {
+  max-width: 72rem; margin: 0 auto; padding: var(--space-5) var(--space-4); box-sizing: border-box;
+  font-family: var(--font-family); font-size: var(--font-size-base); line-height: var(--line-height-body); color: var(--color-ink);
+  background: var(--color-surface); border-bottom: 1px solid var(--color-border-subtle);
+}
+.editor *, .editor *::before, .editor *::after { box-sizing: border-box; }
+.editor h2 { font-size: var(--font-size-lg); margin: var(--space-4) 0 var(--space-2); }
+.editor h3 { font-size: var(--font-size-md); margin: 0; }
+.editor a { color: var(--color-secondary); }
+.editor__hint { color: var(--color-ink-muted); max-width: var(--measure); }
+.editor__section {
+  margin: var(--space-4) 0; padding: var(--space-4); border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md); background: var(--color-bg);
+}
+.editor__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
+.editor form { margin: 0; }
+.editor__field { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-4); padding: var(--space-3); border-radius: var(--radius-sm); }
+.editor__field[data-locked="true"] { background: var(--color-warning-soft); border-left: 6px solid var(--color-warning); }
+.editor__field form { display: flex; flex-direction: column; gap: var(--space-2); align-items: flex-start; }
+.editor label { font-weight: var(--font-weight-bold); }
+.editor__lock { display: inline-block; padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--color-warning); color: var(--color-bg); font-size: var(--font-size-sm); }
+.editor input[type="text"], .editor textarea {
+  width: 100%; padding: var(--space-2) var(--space-3); font: inherit; color: var(--color-ink);
+  border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-bg);
+}
+.editor button {
+  min-height: var(--control-height-sm); padding: 0 var(--space-4); font: inherit; font-weight: var(--font-weight-bold);
+  color: var(--color-on-accent); background: var(--color-accent); border: 2px solid transparent;
+  border-radius: var(--radius-sm); cursor: pointer;
+}
+.editor button:hover { background: var(--color-accent-hover); }
+.editor .editor__regen, .editor form + form button {
+  color: var(--color-secondary); background: var(--color-bg); border-color: var(--color-secondary);
+}
+.editor button:disabled { background: var(--color-disabled); color: var(--color-on-disabled); border-color: var(--color-disabled); cursor: not-allowed; }
+.editor :focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-ring-offset); }
+.editor__versions { margin-top: var(--space-5); }
+.editor__versions table { width: 100%; border-collapse: collapse; background: var(--color-bg); font-size: var(--font-size-sm); }
+.editor__versions th, .editor__versions td {
+  padding: var(--space-2); text-align: left; vertical-align: top; overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.editor__versions th:first-child, .editor__versions button { white-space: nowrap; overflow-wrap: normal; }
+.editor__versions button { padding: 0 var(--space-2); }
+.editor__versions thead th { border-bottom: 2px solid var(--color-ink); }
+.editor [role="alert"] { padding: var(--space-3) var(--space-4); border-left: 6px solid var(--color-danger); background: var(--color-danger-soft); font-weight: var(--font-weight-bold); }
+.editor [role="status"] { padding: var(--space-3) var(--space-4); border-left: 6px solid var(--color-info); background: var(--color-info-soft); }

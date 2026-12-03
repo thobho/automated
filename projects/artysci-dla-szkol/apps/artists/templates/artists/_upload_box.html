@@ -1,7 +1,7 @@
 {% load i18n %}
-<section aria-labelledby="{{ box.kind }}-heading" data-upload="{{ box.kind }}">
+<section class="panel-section upload" aria-labelledby="{{ box.kind }}-heading" data-upload="{{ box.kind }}">
   <h2 id="{{ box.kind }}-heading">{{ title }}</h2>
-  <p data-field="limit">
+  <p class="upload__limit" data-field="limit">
     {% blocktranslate with formats=box.formats mb=box.max_mb limit=box.limit %}{{ formats }}, do {{ mb }} MB każdy, najwyżej {{ limit }}.{% endblocktranslate %}
     {% blocktranslate with n=box.remaining %}Pozostało miejsc: {{ n }}.{% endblocktranslate %}
   </p>
@@ -10,19 +10,17 @@
           data-upload-check data-max-bytes="{{ box.max_bytes }}" data-max-mb="{{ box.max_mb }}"
           data-remaining="{{ box.remaining }}" data-accept="{{ box.accept }}">
       {% csrf_token %}
-      <p>
-        <label for="id_files_{{ box.kind }}">{% translate "Wybierz pliki" %}</label><br>
+      <div class="upload__zone">
+        <label class="upload__label" for="id_files_{{ box.kind }}">{% translate "Wybierz pliki" %} <span class="field__optional">{% translate "(lub upuść je tutaj)" %}</span></label>
         <input type="file" id="id_files_{{ box.kind }}" name="files" multiple accept="{{ box.accept }}"
                aria-describedby="{{ box.kind }}-message"
                {% if box.errors %}aria-invalid="true"{% endif %}>
-      </p>
-      <div id="{{ box.kind }}-message" role="alert" data-upload-message>
-        {% for error in box.errors %}<p>{{ error }}</p>{% endfor %}
+        <div><button class="button" type="submit">{% translate "Wyślij" %}</button></div>
       </div>
-      <button type="submit">{% translate "Wyślij" %}</button>
+      <div class="upload__message" id="{{ box.kind }}-message" role="alert" data-upload-message>{% for error in box.errors %}<p>{{ error }}</p>{% endfor %}</div>
     </form>
   {% else %}
-    <p role="status">{% translate "Osiągnięto limit. Usuń któryś plik, aby dodać nowy." %}</p>
-    {% for error in box.errors %}<p role="alert">{{ error }}</p>{% endfor %}
+    <p class="alert alert--info" role="status">{% translate "Osiągnięto limit. Usuń któryś plik, aby dodać nowy." %}</p>
+    {% for error in box.errors %}<p class="alert alert--error" role="alert">{{ error }}</p>{% endfor %}
   {% endif %}
 </section>

@@ -1,7 +1,7 @@
 {% load i18n %}
-<section aria-labelledby="{{ box.kind }}-heading" data-upload="{{ box.kind }}">
+<section class="panel-section upload" aria-labelledby="{{ box.kind }}-heading" data-upload="{{ box.kind }}">
   <h2 id="{{ box.kind }}-heading">{{ title }}</h2>
-  <p data-field="limit">
+  <p class="upload__limit" data-field="limit">
     {% blocktranslate with formats=box.formats mb=box.max_mb limit=box.limit %}{{ formats }}, do {{ mb }} MB każdy, najwyżej {{ limit }}.{% endblocktranslate %}
     {% if box.max_seconds %}{% blocktranslate with minutes=box.max_minutes %}Film może trwać najwyżej {{ minutes }} minut.{% endblocktranslate %}{% endif %}
     {% blocktranslate with n=box.remaining %}Pozostało miejsc: {{ n }}.{% endblocktranslate %}
@@ -13,18 +13,20 @@
           data-accept="{{ box.accept }}" data-max-seconds="{{ box.max_seconds }}"
           data-max-minutes="{{ box.max_minutes }}">
       {% csrf_token %}
-      <p>
-        <label for="id_file_{{ box.kind }}">{% translate "Wybierz plik" %}</label><br>
+      <div class="upload__zone">
+        <label class="upload__label" for="id_file_{{ box.kind }}">{% translate "Wybierz plik" %} <span class="field__optional">{% translate "(lub upuść go tutaj)" %}</span></label>
         <input type="file" id="id_file_{{ box.kind }}" name="file" accept="{{ box.accept }}"
                aria-describedby="{{ box.kind }}-message">
-      </p>
-      <p><progress max="100" value="0" hidden data-upload-progress></progress>
-        <span role="status" data-upload-status></span></p>
-      <div id="{{ box.kind }}-message" role="alert" data-upload-message></div>
-      <noscript><p>{% translate "Wysyłanie filmów i nagrań wymaga włączonego JavaScriptu." %}</p></noscript>
-      <button type="submit">{% translate "Wyślij" %}</button>
+        <div class="upload__progress">
+          <progress class="meter" max="100" value="0" hidden data-upload-progress></progress>
+          <span role="status" data-upload-status></span>
+        </div>
+        <noscript><p>{% translate "Wysyłanie filmów i nagrań wymaga włączonego JavaScriptu." %}</p></noscript>
+        <div><button class="button" type="submit">{% translate "Wyślij" %}</button></div>
+      </div>
+      <div class="upload__message" id="{{ box.kind }}-message" role="alert" data-upload-message></div>
     </form>
   {% else %}
-    <p role="status">{% translate "Osiągnięto limit. Usuń któryś plik, aby dodać nowy." %}</p>
+    <p class="alert alert--info" role="status">{% translate "Osiągnięto limit. Usuń któryś plik, aby dodać nowy." %}</p>
   {% endif %}
 </section>
