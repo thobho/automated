@@ -55,6 +55,15 @@ class Planned(unittest.TestCase):
                   issue("Story: US-2.1"), issue("Mentions US-3.1 in prose only")]
         self.assertEqual(planner.planned_ids(issues), {"US-1.1", "US-1.2", "US-2.1"})
 
+    def test_answered_decision_is_planned_again(self):
+        ask = "**Story:** US-4.5\nQuestions for the owner: ..."
+        open_ask = dict(issue(ask), title="Decision needed: US-4.5 category pages", state="OPEN")
+        closed_ask = dict(issue(ask), title="Decision needed: US-4.5 category pages", state="CLOSED")
+        done_task = dict(issue("Story: US-4.5"), title="T78: Region and category pages", state="CLOSED")
+        self.assertEqual(planner.planned_ids([open_ask]), {"US-4.5"})      # waiting for the answer
+        self.assertEqual(planner.planned_ids([closed_ask]), set())          # answered: plan it now
+        self.assertEqual(planner.planned_ids([closed_ask, done_task]), {"US-4.5"})  # and only once
+
     def test_backlog_counts_todo_and_doing_only(self):
         issues = [issue(labels=["agent:todo"]), issue(labels=["agent:doing"]),
                   issue(labels=["agent:review"]), issue(labels=["agent:blocked"]), issue(labels=["agent:done"])]
