@@ -108,7 +108,8 @@ def test_two_packages_give_a_run_with_scores_problems_and_the_summed_cost(script
     rows = list(run.evaluations.order_by("slug"))
     assert [r.slug for r in rows] == SLUGS[:2]
     for row in rows:
-        assert row.generation_status == "ready" and row.hard_pass
+        # uczciwość 3 is below the standard (T48): held for review, the hard rules still passed
+        assert row.generation_status == "review" and row.hard_pass
         assert row.validator["ok"] is True and row.validator["hard"] == []
         assert row.expectations and all("passed" in e for e in row.expectations)
         assert (row.score_wiernosc, row.score_kompletnosc, row.score_uczciwosc) == (5, 4, 3)
@@ -371,14 +372,11 @@ def test_a_cap_between_generation_and_review_keeps_the_cost_and_resume_redoes_th
 
 def test_the_kill_switch_at_the_review_keeps_the_generation_cost(script, settings, monkeypatch):
     script()
-    real = evaluation.profile_generation.run_generation
 
-    def generate_then_switch_off(pk):
-        generation = real(pk)
-        settings.AI_KILL_SWITCH = True
-        return generation
+    def switched_off(*args, **kwargs):  # the gate's review call meets the kill switch (T48)
+        raise reviewer.ReviewStop("AIDisabled")
 
-    monkeypatch.setattr(evaluation.profile_generation, "run_generation", generate_then_switch_off)
+    monkeypatch.setattr(reviewer, "review", switched_off)
     run = run_with(SLUGS[0])
     assert run.status == EvaluationRun.Status.INCOMPLETE and run.evaluations.count() == 0
     assert run.cost_usd == Decimal("0.002") == sum(c.cost_usd for c in AICall.objects.all())

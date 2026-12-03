@@ -125,7 +125,7 @@ def parse_reply(data, profile: dict) -> ReviewResult:
     return ReviewResult(OK, scores=scores, problems=mark_quotes(data["problems"], profile))
 
 
-def review(artist: Artist, profile: dict) -> ReviewResult:
+def review(artist: Artist, profile: dict, generation=None) -> ReviewResult:
     """One review call. Raises `ReviewStop` on the kill switch or a cost cap; any other failure is
     a `MISSING` result with the reason."""
     messages = build_messages(inputs.build_input(artist), profile)
@@ -136,6 +136,7 @@ def review(artist: Artist, profile: dict) -> ReviewResult:
             purpose=PURPOSE,
             max_cost_usd=settings.AI_PER_CALL_CAP_USD,
             user_ref=artist.pk,
+            generation=generation,
         )
     except (ai.AICapExceeded, ai.AIDisabled) as exc:
         raise ReviewStop(type(exc).__name__) from None

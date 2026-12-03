@@ -16,13 +16,15 @@ def _seed():
 
     from apps.profiles import pages
     from apps.profiles.generator_components import COMPONENTS
-    from apps.profiles.tests.factories import make_seed_artist, valid_profile
+    from apps.profiles.tests.factories import PASSED_REPORT, make_seed_artist, valid_profile
     from apps.quality import services as quality
     from apps.quality.models import Generation
 
     artist = make_seed_artist(f"e2e-edit-{uuid.uuid4().hex[:8]}@example.invalid")
     record = quality.start_generation(artist, Generation.Trigger.MANUAL, COMPONENTS)
-    record = quality.finish_generation(record, valid_profile(), [], 0, Generation.Status.READY)
+    record = quality.finish_generation(
+        record, valid_profile(), [], 0, Generation.Status.READY, report=PASSED_REPORT
+    )
     pages.record_generated(record)
     client = Client()
     client.force_login(artist.user)

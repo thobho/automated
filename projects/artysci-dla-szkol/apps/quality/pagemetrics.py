@@ -226,7 +226,7 @@ def show_profile(artist, profile: dict) -> None:
     content = pages.content_from_profile(profile)
     current, _ = pages.current_content(artist)
     if current != {**pages.empty_content(), **content}:
-        pages.create_version(artist, content, PageVersion.Source.GENERATED, [])
+        pages.create_synthetic_version(artist, content, PageVersion.Source.GENERATED)
 
 
 def session_cookie(artist) -> tuple[str, str]:

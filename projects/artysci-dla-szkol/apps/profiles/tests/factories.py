@@ -3,6 +3,7 @@ D12: no copies of real artists' materials) and a profile JSON that matches the v
 
 from apps.accounts.tests.conftest import make_artist
 from apps.artists.models import Artist, Material, Offer, ScanStatus, VideoFrame
+from apps.profiles import ai
 from apps.trust import services as trust
 from apps.trust.models import LegalDocument
 
@@ -67,6 +68,61 @@ def make_seed_artist(email="artysta.seed@example.invalid", *, consent=True) -> A
 def add_material(artist: Artist, kind: str, **fields) -> Material:
     fields.setdefault("status", ScanStatus.READY)
     return Material.objects.create(artist=artist, kind=kind, **fields)
+
+
+PASSED_REPORT = {"ok": True, "hard": [], "soft": [], "standard": {"passed": True}}
+DIMENSIONS = ("wiernosc", "kompletnosc", "przydatnosc", "jezyk", "ton", "uczciwosc")
+
+
+def valid_review(**scores) -> dict:
+    """A reviewer reply (T43 schema) with every score 5 unless overridden."""
+    return {"scores": {name: 5 for name in DIMENSIONS} | scores, "problems": []}
+
+
+class FakeWithReview(ai.FakeClient):
+    """A fake client for the whole pipeline: the reviewer's call (purpose `profile_review`) gets
+    `self.review` (all fives by default) and is kept in `review_requests`; `requests` and `reply`
+    are only about the generator's own calls, as before the reviewer existed."""
+
+    def __init__(self, *, review=None, **kwargs):
+        self.review = review if review is not None else valid_review()
+        self.review_requests = []
+        super().__init__(**kwargs)
+
+    @property
+    def reply(self):
+        return self._generator_reply
+
+    @reply.setter
+    def reply(self, value):
+        self._generator_reply = value
+        self._wrapped = with_review(value, lambda: self.review) if value is not None else None
+
+    def _send(self, request):
+        if request.purpose == "profile_review":
+            self.review_requests.append(request)
+        saved = self._generator_reply
+        self._generator_reply = self._wrapped
+        try:
+            return super()._send(request)
+        finally:
+            self._generator_reply = saved
+            if request.purpose == "profile_review":
+                self.requests.remove(request)
+
+
+def with_review(reply, review=None):
+    """A fake-client reply function: the reviewer's call (purpose `profile_review`) gets `review`
+    (a dict, default all fives), every other call gets `reply` (a string or a function)."""
+    import json
+
+    def pick(request):
+        if request.purpose == "profile_review":
+            chosen = review() if callable(review) else review
+            return json.dumps(chosen if chosen is not None else valid_review())
+        return reply(request) if callable(reply) else reply
+
+    return pick
 
 
 def add_frame(material: Material, **fields) -> VideoFrame:

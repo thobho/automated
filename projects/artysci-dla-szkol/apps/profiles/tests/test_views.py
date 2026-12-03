@@ -8,7 +8,7 @@ from apps.accounts.tests.conftest import make_admin, make_institution_member
 from apps.profiles import ai, generation
 from apps.quality.models import Generation
 
-from .factories import make_seed_artist, valid_profile
+from .factories import FakeWithReview, make_seed_artist, valid_profile
 
 pytestmark = pytest.mark.django_db
 
@@ -19,7 +19,7 @@ START = PAGE + "start/"
 
 @pytest.fixture(autouse=True)
 def fake_ai(monkeypatch):
-    fake = ai.FakeClient(reply=json.dumps(valid_profile()), cost_usd="0.001")
+    fake = FakeWithReview(reply=json.dumps(valid_profile()), cost_usd="0.001")
     monkeypatch.setattr(ai, "get_client", lambda: fake)
     return fake
 

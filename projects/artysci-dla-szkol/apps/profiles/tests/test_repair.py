@@ -10,7 +10,7 @@ from apps.profiles import ai, generation, repair
 from apps.profiles.models import AICall
 from apps.quality.models import Generation
 
-from .factories import add_material, make_seed_artist, valid_profile
+from .factories import FakeWithReview, add_material, make_seed_artist, valid_profile
 
 pytestmark = pytest.mark.django_db
 
@@ -45,7 +45,7 @@ def script(monkeypatch):
                 raise item
             return item
 
-        fake = ai.FakeClient(reply=reply, cost_usd=cost_usd, model="fake/model-1")
+        fake = FakeWithReview(reply=reply, cost_usd=cost_usd, model="fake/model-1")
         monkeypatch.setattr(ai, "get_client", lambda: fake)
         return fake
 
@@ -70,7 +70,10 @@ def test_one_hard_violation_is_repaired_in_round_one(artist, script):
     assert done.repair_rounds == 1
     assert done.result == valid_profile()
     assert len(fake.requests) == 2
-    assert AICall.objects.filter(profile_generation=done).count() == 2
+    assert (
+        AICall.objects.filter(profile_generation=done).exclude(purpose="profile_review").count()
+        == 2
+    )
     assert done.report["ok"] is True and done.report["repair"] == {"rounds": 1, "stopped": ""}
 
 
@@ -78,7 +81,7 @@ def test_a_fix_on_round_two(artist, script):
     fake = script(bad(), bad(), good())
     done = run(artist)
     assert done.status == Generation.Status.READY and done.repair_rounds == 2
-    assert len(fake.requests) == 3 and AICall.objects.count() == 3
+    assert len(fake.requests) == 3 and AICall.objects.exclude(purpose="profile_review").count() == 3
 
 
 def test_never_fixed_goes_to_review_after_exactly_two_repair_calls(artist, script):
