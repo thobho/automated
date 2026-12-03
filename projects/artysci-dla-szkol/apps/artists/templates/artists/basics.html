@@ -4,32 +4,39 @@
 {% block title %}{% translate "Dane podstawowe" %} – {% translate "Artyści dla szkół" %}{% endblock %}
 
 {% block content %}
+<div class="page">
   <h1>{% translate "Dane podstawowe" %}</h1>
-  <p>{% translate "Krok 1 kreatora profilu. Wszystkie pola są obowiązkowe oprócz tematyki i formy." %}</p>
-  <form method="post" action="{% url 'artists:basics' %}" novalidate>
+  <p class="page__lead panel-lead">{% translate "Krok 1 kreatora profilu. Wszystkie pola są obowiązkowe oprócz tematyki i formy." %}</p>
+  <form class="panel-form" method="post" action="{% url 'artists:basics' %}" novalidate>
     {% csrf_token %}
-    {% for error in form.non_field_errors %}<p role="alert">{{ error }}</p>{% endfor %}
+    {% for error in form.non_field_errors %}<p class="alert alert--error" role="alert">{{ error }}</p>{% endfor %}
     {% for field in form %}
       {% if field.name == "name" or field.name == "city" %}
-        <p>
-          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-          <input type="text" id="{{ field.id_for_label }}" name="{{ field.html_name }}"
+        <div class="field">
+          <label class="field__label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          <input class="input" type="text" id="{{ field.id_for_label }}" name="{{ field.html_name }}"
                  value="{{ field.value|default:'' }}" maxlength="{{ field.field.max_length }}" required
                  {% if field.errors %}aria-invalid="true" aria-describedby="{{ field.name }}-error"{% endif %}>
-        </p>
+          {% for error in field.errors %}
+            <p class="field__error" id="{{ field.name }}-error" role="alert">{{ error }}</p>
+          {% endfor %}
+        </div>
       {% else %}
-        <fieldset {% if field.errors %}aria-describedby="{{ field.name }}-error"{% endif %}>
-          <legend>{{ field.label }}</legend>
+        <fieldset class="choices" {% if field.errors %}aria-describedby="{{ field.name }}-error"{% endif %}>
+          <legend class="choices__legend">{{ field.label }}</legend>
           {% for choice in field %}
-            <label for="{{ choice.id_for_label }}">{{ choice.tag }} {{ choice.choice_label }}</label><br>
+            <div class="choice"><label for="{{ choice.id_for_label }}">{{ choice.tag }} {{ choice.choice_label }}</label></div>
+          {% endfor %}
+          {% for error in field.errors %}
+            <p class="field__error" id="{{ field.name }}-error" role="alert">{{ error }}</p>
           {% endfor %}
         </fieldset>
       {% endif %}
-      {% for error in field.errors %}
-        <p id="{{ field.name }}-error" role="alert">{{ error }}</p>
-      {% endfor %}
     {% endfor %}
-    <button type="submit">{% translate "Zapisz" %}</button>
+    <div class="panel-actions">
+      <button class="button" type="submit">{% translate "Zapisz" %}</button>
+      <a class="button button--text" href="{% url 'artists:start' %}">{% translate "Wróć do kreatora" %}</a>
+    </div>
   </form>
-  <p><a href="{% url 'artists:start' %}">{% translate "Wróć do kreatora" %}</a></p>
+</div>
 {% endblock %}

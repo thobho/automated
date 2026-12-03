@@ -29,6 +29,7 @@ from apps.core.logs import pseudonymise_user
 from apps.notifications.models import Kind
 from apps.notifications.services import notify
 from apps.quality import services as quality
+from apps.quality import standard
 from apps.quality.models import Generation
 
 from . import ai, inputs, pages, repair, validation, validator
@@ -192,9 +193,19 @@ def run_generation(generation_id: int) -> Generation | None:
             outcome.rounds,
             outcome.stopped,
         )
-    status = Generation.Status.READY if report.ok else Generation.Status.REVIEW
+    # US-3.8: `gotowa` only when the page quality standard passes (hard rules, reviewer, photos).
+    try:
+        standard_result = standard.check_standard(generation, profile, report, sources)
+    except Exception:
+        logger.exception("quality standard crashed", extra={"generation": generation.pk})
+        return _fail(
+            generation, _("Nieoczekiwany błąd generowania."), code="standard", started=started
+        )
+    ready = standard_result.passed
+    status = Generation.Status.READY if ready else Generation.Status.REVIEW
     warnings = [finding.line() for finding in report.soft]
     report_data = report.as_dict()
+    report_data["standard"] = standard_result.as_dict()
     if rounds or stopped:
         report_data["repair"] = {"rounds": rounds, "stopped": stopped}
     if stopped and not report.ok:
@@ -204,9 +215,11 @@ def run_generation(generation_id: int) -> Generation | None:
     finished = quality.finish_generation(
         generation, profile, warnings, rounds, status, report=report_data
     )
+    standard.announce(finished, standard_result)
     _log(
-        "generation_ready" if report.ok else "generation_needs_review",
+        "generation_ready" if ready else "generation_needs_review",
         finished,
+        standard_failed=standard_result.codes,
         duration_ms=_elapsed_ms(started),
         hard=len(report.hard),
         soft=len(report.soft),

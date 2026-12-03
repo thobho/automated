@@ -38,7 +38,7 @@ Docker with Compose, and uv). Run from this folder.
 | `make up-lite` | `postgres:17` (shared_buffers 64MB, 256m limit) + Mailpit (64m). Fits a 4 GB machine. |
 | `make web` | migrate, then `runserver` natively on `127.0.0.1:18001` (talks to the lite stack) |
 | `make worker` | native Procrastinate worker on all queues (see "Background jobs") |
-| `make seed` | synthetic data, idempotent: 10 artists, 5 institutions with their roles (`@example.invalid`, no passwords), 6 synthetic RSPO entries, 4 synthetic inquiries (one demo offer, one decline, read marks, one accepted with a performance two days ago), placeholder v1 of each legal document ("PROJEKT – tekst zastępczy…") |
+| `make seed` | synthetic data, idempotent: 10 artists and 16 published demo artists with generated posters, 5 institutions with their roles (`@example.invalid`, no passwords), 6 synthetic RSPO entries, 4 synthetic inquiries (one demo offer, one decline, read marks, one accepted with a performance two days ago), placeholder v1 of each legal document ("PROJEKT – tekst zastępczy…") |
 | `make up-full` | lite + MinIO + `web` (gunicorn) and `worker` containers built from `Dockerfile` |
 | `make down` | stop and remove all containers (data stays in the state dir) |
 | `make test` / `make lint` | pytest with coverage / ruff + format check + migrations check |
@@ -136,6 +136,9 @@ is missing. All variables are documented in [`.env.example`](.env.example).
 absolute URLs of canonical links, Open Graph tags, JSON-LD and the sitemap. It is required in
 `prod` (no default), defaults to the LAN address `http://192.168.68.62:8100` in `pirx` and to
 `http://localhost:8000` in dev and test.
+
+`DEMO_DATA_ENABLED` (default false; true in dev, test and pirx) allows `manage.py seed` to create
+the synthetic demo set. It is off in `prod`, where the command refuses before writing anything.
 
 ## Search engine visibility (US-3.4)
 
@@ -704,15 +707,56 @@ uv run python manage.py evaluate_testset [--package <slug>]... [--level weak|med
   Cost is the generation plus the review calls (`AICall`). A finished run and every package row
   are append-only (edits and deletes are refused, like `Generation`). Read-only, staff-only admin:
   `/django-admin/quality/evaluationrun/` and `/django-admin/quality/packageevaluation/`.
-- **JSON report** (`--output`), format `evaluation-report/2` (v2 adds `catalog`, the error catalog code or null, to every validator finding, and `summary.catalog_findings`):
+- **JSON report** (`--output`), format `evaluation-report/3` (v2 adds `catalog`, the error catalog code or null, to every validator finding, and `summary.catalog_findings`; v3 adds `page_metrics` per package:
+  `null` until `measure_testset_pages --run` measured it, see "Page metrics" below):
   `{"format", "run": {id, status, note, level, started_at, finished_at, generator_components,
   reviewer_components, generator_model, reviewer_model, ai_client, package_set_hash, packages, cost_usd},
   "summary": {as printed, plus the failed expectations}, "packages": [{slug, level, package_hash,
   generation: {id, status, repair_rounds, duration_ms, cost_usd}, hard_pass, validator: {ok, hard,
   soft, repair_rounds, repair_stopped}, expectations: [{kind, detail, passed, message}], review:
   {status, reason, scores: {<dimension>: 1-5 or null}, problems: [{dimension, quote, explanation,
-  unverified}]}, profile, cost_usd, duration_ms}]}`. Synthetic data only; no key, prompt or
-  instruction text.
+  unverified}]}, page_metrics, profile, cost_usd, duration_ms}]}`. Synthetic data only; no key,
+  prompt or instruction text.
+
+### Page metrics (US-11.3B)
+
+`uv run python manage.py measure_testset_pages --base-url http://127.0.0.1:8000 --output reports/
+[--run <id>] [--package <slug>]... [--level <level>] [--no-review] [--key-file <dotenv>]`
+measures each package page, the owner preview `/panel/podglad/` of the package artist, against a
+running server that uses the same database. Needs `QUALITY_LAB_ENABLED` and, for the browser,
+`uv sync --group e2e` plus `playwright install chromium`; Lighthouse needs Node (`npx`).
+
+- **Page shown.** With `--run` the profile of the package evaluation's generation; without it the
+  scripted profile (`apps/quality/scripted.py`). Code: `apps/quality/pagemetrics.py`.
+- **Per package.** At 360 px and 1440 px: a full-page screenshot (`<slug>-<width>.png` in the
+  `--output` folder: never in git or public storage) and the axe violations by impact; plus one
+  Lighthouse 12 mobile run (performance score, LCP), with up to 3 attempts as in the `lighthouse`
+  CI job. A missing tool or failed measurement is `brak pomiaru` with the reason, never a score.
+- **Screenshot review** (`apps/quality/screenshots.py`, purpose `page_screenshot_review`, one call
+  per package, components `instructions:page_screenshot_review` and `schema:page_screenshot_review`
+  v0.1): the two screenshots go to a vision model, per width a verdict `ok` / `problem` and
+  problems (`empty_place`, `cut_off_content`, `overlapping_content`, with description and place).
+  It sees no generator reasoning and no validator report. Only for `synthetic` packages (D59), the
+  call is refused in code otherwise. Invalid reply, AI error or cost cap: `brak oceny` with the
+  reason. Without `--key-file` the fake client answers (every verdict `ok`); `--key-file` uses
+  OpenRouter and spends money. `--no-review` skips it.
+- **Storage.** With `--run`, `PageMetrics` (one per `PackageEvaluation`, append-only, migration
+  `0008`) and `page_metrics` in the run's JSON report; measuring a package of a run twice is
+  refused. Without a run the results go only to `page-metrics.json` (format
+  `page-metrics-report/1`: `{format, run, components, failures, packages: [{slug, level, origin,
+  axe: {"360"|"1440": {status, violations: [{id, impact, help, nodes}], by_impact}}, lighthouse:
+  {status, performance, lcp_ms} or {status, reason}, screenshots, review: {status, reason,
+  viewports, call_ids, cost_usd}}]}`) and `summary.md` in the output folder.
+- **Exit code.** Non-zero when a package has no axe or Lighthouse result or a critical axe
+  violation. Scores below 85 are shown (⚠️), not enforced (US-3.8).
+- **CI.** `.github/workflows/artysci-dla-szkol-pages.yml` runs it with the fake AI client on pull
+  requests that touch `apps/profiles/`, `apps/quality/`, `static/profiles/` or `templates/base.html`
+  (and by hand): job summary table, JSON report and screenshots as an artifact.
+- **Images to AI** (`apps/profiles/ai/images.py`): a message `content` may be a list of parts
+  (`{"type": "text"}`, `{"type": "image", "data": <bytes>}`) only for a caller that passes
+  `allow_images=True`; PNG or JPEG sniffed from the bytes, at most 3 MB per image and 4 images per
+  call, counted at 4,000 tokens each in the cost plan so the per-call and daily caps hold. Image
+  bytes are not scrubbed, logged or stored in `AICall`.
 
 ## Katalog błędów (US-11.7)
 
@@ -1107,6 +1151,20 @@ Browser check: `tests/e2e/test_site_shell.py` (360 and 1440 px, menu toggle, no 
 overflow, keyboard focus, axe on the home page, catalog and login, logged-in artist with unread
 inquiries; screenshots `shell-*.png` in the CI artefact).
 
+## Home page (US-12.3, D146)
+
+`/` (`apps/core/home.py`, `core/home.html`, `static/core/home.css`): a hero for schools with
+„Przeglądaj artystów” (catalog) and „Załóż konto szkoły” (or „Jak wysłać zapytanie” when logged
+in), sections `#dla-szkol` and `#dla-artystow` with three benefits each, „Jak to działa” in three
+steps, up to 6 published artists (`catalog.listing.teaser_cards`, catalog order; empty state when
+there are none) and what „Zweryfikowany przez serwis” means. Title, description, canonical and
+Open Graph come from the T39 helpers. The page states no numbers about the service.
+
+Tests: `apps/core/tests/test_home.py` (teaser with 0, 3 and 8 artists, meta tags, no digits in
+the visible text), `apps/catalog/tests/test_teaser.py`; browser: `tests/e2e/test_home.py` (360 and
+1440 px, no overflow, main button above the fold at 1440 px, axe, menu anchors; screenshots
+`home-*.png`).
+
 ## Public pages in the new look (US-12.4)
 
 Templates and CSS only; the views did not change. `static/core/pages.css` holds the page layouts:
@@ -1205,6 +1263,22 @@ What the page and its preview guarantee, and where it is tested:
 - Load-test data (dev/test only): `uv run python manage.py catalog_fake_entries --count 200` (`--seed`
   defaults to 0; `--delete` removes only the synthetic `fake-*@example.invalid` users and their rows).
 - The badge "zweryfikowany" depends on `listing.is_verified()`, which returns False until US-8.3.
+
+### Demo artists (E12/US-12.7)
+
+- `manage.py seed` (and `make seed`) adds `demo01..16@example.invalid`: varied types (theatre,
+  music, workshops, illusion, science show, other), all 16 voivodeships, different age groups,
+  topics and forms, 1-3 offers each with a price and duration, and one published page per artist.
+- Each artist gets one locally generated abstract PNG poster (Pillow: shapes and the artist's
+  initials in the page-theme colours; no people, no external assets) stored through
+  `apps.core.uploads.store_upload` with alternative text. The catalog card uses it as the main
+  image.
+- Pages are published through the normal `profiles.publication.publish` service, so they have a
+  snapshot, catalog row and the required statements. Logic: `apps/artists/demo.py`,
+  `seed_demo_artists()`.
+- Idempotent: a second run only fills what is missing and never overwrites what an artist
+  changed; a withdrawn demo page stays withdrawn. `DEMO_DATA_ENABLED` (default false; on in dev, test and pirx) gates the command, so
+  production settings refuse with `CommandError` before creating anything.
 
 ### Catalog performance and the load test (US-4.7, D131)
 
@@ -1390,3 +1464,24 @@ belongs to the artist and is published).
 - The accepted artist sees the institution contact on `/zapytania/<id>/otrzymane/`; nobody else does.
 - Tests: `apps/inquiries/tests/test_decision.py`, `test_decision_postgres.py` (parallel accepts),
   browser test `tests/e2e/test_inquiry_decision.py`.
+
+### Visual gate (US-12.8, T77)
+
+`tests/e2e/test_visual_gate.py` opens six pages (home, catalog, login, one wizard step, the inquiry form, the artist inbox) at 360 and 1440 px, saves full-page screenshots to `e2e-screenshots/visual/` and fails, naming the page, on horizontal overflow or a critical axe violation (a deliberately overflowing fixture page proves it). Run: `uv sync --group e2e && uv run pytest tests/e2e/test_visual_gate.py --base-url http://127.0.0.1:8000`. The CI workflow (runs only when `templates/`, `apps/*/templates/` or `static/` change; uploads artefact `screens-<sha>`) is staged in `docs/ci/artysci-dla-szkol-visual.yml` until the owner moves it to `.github/workflows/`. No pixel-diff baselines: the reviewer judges the screens (see CLAUDE.md).
+
+### Page quality standard (US-3.8, T48, D149)
+
+A generation of a real artist becomes a page version (`gotowa`) only when `apps/quality/standard.py`
+(`check_standard`) passes: all hard rules (after repair), the independent reviewer scores at least
+`MIN_REVIEW_SCORE = 4` in each of the six dimensions (one extra AI call, linked to the generation),
+and the main photo, if any, passes `checks.can_be_main`. Otherwise the generation is `do przeglądu`
+with no version; scores, failed thresholds (codes `hard_rules`, `review_missing`, `score_<dimension>`,
+`hero_photo`) and the reviewer's problems with quotes are in `Generation.report["standard"]` and in the
+admin review queue (the artist only sees „Profil czeka na przegląd”). A reply that is invalid, an AI
+error, the cost cap and the kill switch never pass; no review call is made after failed hard rules.
+Section regeneration uses the same check. An admin approving a held generation overrides the
+thresholds. The gallery shows only photos without the stock, screenshot/AI and poster flags and needs
+four of them. Publication has a blocker `standard` for a current version whose generation neither
+passed nor was approved (versions from before T48 included; published pages stay up). Events:
+`page_standard_passed` and `page_standard_failed` (threshold codes only). Tests:
+`apps/profiles/tests/test_standard.py`, browser test `tests/e2e/test_page_standard.py`.

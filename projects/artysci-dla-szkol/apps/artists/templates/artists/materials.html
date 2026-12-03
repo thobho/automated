@@ -6,30 +6,31 @@
 {% block head %}<script src="{% static 'js/materials.js' %}" defer></script>{% endblock %}
 
 {% block content %}
+<div class="page">
   <h1>{% translate "Materiały i kwestionariusz" %}</h1>
-  <p>{% translate "Zdjęcia, pliki PDF (np. opis spektaklu), filmy z YouTube lub Vimeo, pliki wideo i nagrania. Każdy plik sprawdzamy, zanim zostanie użyty." %}</p>
+  <p class="page__lead panel-lead">{% translate "Zdjęcia, pliki PDF (np. opis spektaklu), filmy z YouTube lub Vimeo, pliki wideo i nagrania. Każdy plik sprawdzamy, zanim zostanie użyty." %}</p>
 
   {% include "artists/_upload_box.html" with box=photos title=_("Zdjęcia") %}
   {% include "artists/_upload_box.html" with box=pdfs title=_("Pliki PDF") %}
   {% include "artists/_media_box.html" with box=videos title=_("Filmy (pliki)") %}
   {% include "artists/_media_box.html" with box=audio title=_("Nagrania dźwiękowe") %}
 
-  <section aria-labelledby="link-heading">
+  <section class="panel-section" aria-labelledby="link-heading">
     <h2 id="link-heading">{% translate "Filmy (YouTube, Vimeo)" %}</h2>
-    <form method="post" action="{% url 'artists:materials_link' %}" novalidate>
+    <form class="panel-form" method="post" action="{% url 'artists:materials_link' %}" novalidate>
       {% csrf_token %}
-      <p>
-        <label for="id_url">{% translate "Link do filmu" %}</label><br>
-        <input type="url" id="id_url" name="url" maxlength="500" value="{{ link_url }}"
+      <div class="field">
+        <label class="field__label" for="id_url">{% translate "Link do filmu" %}</label>
+        <input class="input" type="url" id="id_url" name="url" maxlength="500" value="{{ link_url }}"
                placeholder="https://www.youtube.com/watch?v=…"
                {% if link_error %}aria-invalid="true" aria-describedby="url-error"{% endif %}>
-      </p>
-      {% if link_error %}<p id="url-error" role="alert">{{ link_error }}</p>{% endif %}
-      <button type="submit">{% translate "Dodaj film" %}</button>
+        {% if link_error %}<p class="field__error" id="url-error" role="alert">{{ link_error }}</p>{% endif %}
+      </div>
+      <button class="button" type="submit">{% translate "Dodaj film" %}</button>
     </form>
   </section>
 
-  <section aria-labelledby="list-heading">
+  <section class="panel-section" aria-labelledby="list-heading">
     <h2 id="list-heading">{% translate "Twoje materiały" %}</h2>
     {% if items %}
       <ul class="materials" data-count="{{ items|length }}">
@@ -40,29 +41,31 @@
             {% if item.thumbnail %}
               <img src="{{ item.thumbnail }}" alt="" width="160" data-field="thumbnail">
             {% endif %}
-            <strong>{{ material.get_kind_display }}</strong>:
-            {% if material.kind == "link" %}
-              <a href="{{ material.canonical_url }}" rel="noopener noreferrer">{{ material.title|default:material.canonical_url }}</a>
-              ({{ material.get_provider_display }})
-            {% elif url and material.status == "ready" %}
-              <a href="{{ url }}">{{ material.original_name|default:_("plik") }}</a>
-            {% else %}
-              {{ material.original_name|default:_("plik") }}
-            {% endif %}
-            {% if item.duration %}<span data-field="duration">({{ item.duration }}{% if material.width %}, {{ material.width }}×{{ material.height }}{% endif %})</span>{% endif %}
-            — <span data-field="status">{% if material.status == "pending" and material.processing_status == "pending" %}{{ material.get_processing_status_display }}{% else %}{{ material.get_status_display }}{% endif %}</span>
+            <div class="materials__head">
+              <strong>{{ material.get_kind_display }}</strong>:
+              {% if material.kind == "link" %}
+                <a class="materials__name" href="{{ material.canonical_url }}" rel="noopener noreferrer">{{ material.title|default:material.canonical_url }}</a>
+                ({{ material.get_provider_display }})
+              {% elif url and material.status == "ready" %}
+                <a class="materials__name" href="{{ url }}">{{ material.original_name|default:_("plik") }}</a>
+              {% else %}
+                <span class="materials__name">{{ material.original_name|default:_("plik") }}</span>
+              {% endif %}
+              {% if item.duration %}<span data-field="duration">({{ item.duration }}{% if material.width %}, {{ material.width }}×{{ material.height }}{% endif %})</span>{% endif %}
+              <span class="badge{% if material.status == 'ready' %} badge--success{% elif material.status == 'rejected' %} badge--danger{% else %} badge--warning{% endif %}" data-field="status">{% if material.status == "pending" and material.processing_status == "pending" %}{{ material.get_processing_status_display }}{% else %}{{ material.get_status_display }}{% endif %}</span>
+            </div>
             {% if material.status == "rejected" and material.processing_message %}
-              <p role="alert" data-field="message">{{ material.processing_message }}</p>
+              <p class="alert alert--error" role="alert" data-field="message">{{ material.processing_message }}</p>
             {% elif material.status == "rejected" %}
-              <p role="alert">{% translate "Plik odrzucony: skaner wykrył złośliwe oprogramowanie. Plik usunęliśmy; sprawdź komputer programem antywirusowym i dodaj czystą kopię." %}</p>
+              <p class="alert alert--error" role="alert">{% translate "Plik odrzucony: skaner wykrył złośliwe oprogramowanie. Plik usunęliśmy; sprawdź komputer programem antywirusowym i dodaj czystą kopię." %}</p>
             {% elif material.status == "pending" %}
-              <span>({% translate "plik zostanie użyty po sprawdzeniu" %})</span>
+              <span class="field__hint">({% translate "plik zostanie użyty po sprawdzeniu" %})</span>
             {% endif %}
             {% if material.kind == "pdf" and material.text_status %}
-              <span data-field="text-status">· {{ material.get_text_status_display }}</span>
+              <span class="field__hint" data-field="text-status">· {{ material.get_text_status_display }}</span>
             {% endif %}
             {% if material.kind == "photo" and material.status == "ready" and material.checks_version %}
-              <span data-field="dimensions">({{ material.width }}×{{ material.height }}, {{ material.get_orientation_display }})</span>
+              <span class="field__hint" data-field="dimensions">({{ material.width }}×{{ material.height }}, {{ material.get_orientation_display }})</span>
             {% endif %}
             {% if item.flags %}
               <ul class="flags" data-field="flags">
@@ -83,7 +86,7 @@
                       {% endfor %}
                       <form method="post" action="{% url 'artists:frame_delete' entry.frame.pk %}">
                         {% csrf_token %}
-                        <button type="submit">{% translate "Usuń klatkę" %}</button>
+                        <button class="button button--secondary button--sm" type="submit">{% translate "Usuń klatkę" %}</button>
                       </form>
                     </li>
                   {% endfor %}
@@ -91,30 +94,36 @@
               </div>
             {% endif %}
             {% if material.kind == "photo" and material.status == "ready" %}
-              <form method="post" action="{% url 'artists:material_alt_text' material.pk %}">
+              <form class="panel-form" method="post" action="{% url 'artists:material_alt_text' material.pk %}">
                 {% csrf_token %}
-                <label for="alt-{{ material.pk }}">{% translate "Opis zdjęcia (dla osób niewidzących)" %}</label>
-                <input type="text" id="alt-{{ material.pk }}" name="alt_text" maxlength="200" value="{{ material.alt_text }}">
-                <button type="submit">{% translate "Zapisz opis" %}</button>
+                <div class="field">
+                  <label class="field__label" for="alt-{{ material.pk }}">{% translate "Opis zdjęcia (dla osób niewidzących)" %}</label>
+                  <input class="input" type="text" id="alt-{{ material.pk }}" name="alt_text" maxlength="200" value="{{ material.alt_text }}">
+                </div>
+                <button class="button button--secondary button--sm" type="submit">{% translate "Zapisz opis" %}</button>
               </form>
             {% endif %}
             <form method="post" action="{% url 'artists:material_delete' material.pk %}">
               {% csrf_token %}
-              <button type="submit">{% translate "Usuń" %}</button>
+              <button class="button button--text button--sm" type="submit">{% translate "Usuń" %}</button>
             </form>
           </li>
         {% endwith %}{% endfor %}
       </ul>
     {% else %}
-      <p>{% translate "Nie masz jeszcze żadnych materiałów." %}</p>
+      <div class="empty-state">
+        <p class="empty-state__title">{% translate "Nie masz jeszcze żadnych materiałów." %}</p>
+        <p>{% translate "Dodaj zdjęcia, pliki PDF lub link do filmu powyżej." %}</p>
+      </div>
     {% endif %}
   </section>
 
-  <section aria-labelledby="questionnaire-heading">
+  <section class="panel-section" aria-labelledby="questionnaire-heading">
     <h2 id="questionnaire-heading">{% translate "Kwestionariusz dla szkół" %}</h2>
-    <p>{% translate "Wiek widzów, czas trwania, liczba widzów, wymagania techniczne i cena. Wszystko jest opcjonalne." %}</p>
-    <p><a href="{% url 'artists:questionnaire' %}">{% if questionnaire_filled %}{% translate "Edytuj kwestionariusz" %}{% else %}{% translate "Wypełnij kwestionariusz" %}{% endif %}</a></p>
+    <p class="panel-lead">{% translate "Wiek widzów, czas trwania, liczba widzów, wymagania techniczne i cena. Wszystko jest opcjonalne." %}</p>
+    <p><a class="button button--secondary" href="{% url 'artists:questionnaire' %}">{% if questionnaire_filled %}{% translate "Edytuj kwestionariusz" %}{% else %}{% translate "Wypełnij kwestionariusz" %}{% endif %}</a></p>
   </section>
 
-  <p><a href="{% url 'artists:start' %}">{% translate "Wróć do kreatora" %}</a></p>
+  <p class="panel-back"><a href="{% url 'artists:start' %}">{% translate "Wróć do kreatora" %}</a></p>
+</div>
 {% endblock %}

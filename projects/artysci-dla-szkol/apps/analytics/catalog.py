@@ -18,6 +18,9 @@ EVENT_CATALOG: dict[str, frozenset[str]] = {
     "profile_generated": frozenset({"duration_ms", "attempt"}),
     # US-2.8: ids and a whole-number percentage only, no name or slug.
     "profile_published": frozenset({"profile_id", "completeness_percent"}),
+    # T48 (US-3.8): the generation id and the codes of the failed thresholds, never a text.
+    "page_standard_passed": frozenset({"generation_id"}),
+    "page_standard_failed": frozenset({"generation_id", "codes"}),
     "profile_withdrawn": frozenset({"profile_id"}),
     "inquiry_sent": frozenset({"inquiry_id", "artist_count"}),
     # US-5.4: hours from sending the inquiry to the offer; the closed decline reason. No price.

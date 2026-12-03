@@ -4,31 +4,34 @@
 {% block title %}{% translate "Kreator profilu" %} – {% translate "Artyści dla szkół" %}{% endblock %}
 
 {% block content %}
+<div class="page">
   <h1>{% translate "Kreator profilu" %}</h1>
-  <p>{% translate "Dane podstawowe są obowiązkowe. Pozostałe kroki możesz pominąć i wrócić do nich później." %}</p>
+  <p class="page__lead panel-lead">{% translate "Dane podstawowe są obowiązkowe. Pozostałe kroki możesz pominąć i wrócić do nich później." %}</p>
+  {% completeness_summary artist %}
   <ol class="wizard-steps">
     {% for item in steps %}
       <li data-step="{{ item.step.key }}"
           data-status="{% if item.done %}done{% elif item.available %}open{% else %}locked{% endif %}">
+        <span class="wizard-steps__title">
         {% if item.available %}
           <a href="{% url item.step.url_name %}">{{ item.step.title }}</a>
         {% else %}
           <span aria-disabled="true">{{ item.step.title }}</span>
         {% endif %}
-        –
+        </span>
         {% if item.step.required %}
-          {% if item.done %}{% translate "gotowe" %}{% else %}<strong>{% translate "obowiązkowe" %}</strong>{% endif %}
+          {% if item.done %}<span class="badge badge--success">{% translate "gotowe" %}</span>{% else %}<strong class="badge badge--warning">{% translate "obowiązkowe" %}</strong>{% endif %}
         {% elif item.done %}
-          {% translate "gotowe" %}
+          <span class="badge badge--success">{% translate "gotowe" %}</span>
         {% elif item.available %}
-          {% translate "później (możesz pominąć)" %}
+          <span class="badge">{% translate "później (możesz pominąć)" %}</span>
         {% else %}
-          {% translate "jeszcze niedostępne: najpierw uzupełnij dane podstawowe" %}
+          <span class="badge">{% translate "jeszcze niedostępne: najpierw uzupełnij dane podstawowe" %}</span>
         {% endif %}
       </li>
     {% endfor %}
   </ol>
-  {% completeness_summary artist %}
-  <p><a href="{% url 'profiles:generation' %}">{% translate "Generowanie profilu" %}</a></p>
+  <p><a class="button button--secondary" href="{% url 'profiles:generation' %}">{% translate "Generowanie profilu" %}</a></p>
   {% artist_statement_badges artist %}
+</div>
 {% endblock %}

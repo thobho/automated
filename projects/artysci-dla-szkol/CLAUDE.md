@@ -25,7 +25,9 @@ from other `projects/` folders. Product overview and quick start: [README.md](RE
   App templates live in `apps/<name>/templates/<name>/`.
 - `static/core/` — the design system (D143): `tokens.css` (only place for raw colours, type,
   spacing), `base.css`, `components.css`, `shell.css` (header, menu, footer on every page, D144);
-  `pages.css` (page layouts: `.page`, `.auth`, `.prose`, `.notfound`), every component and state at
+  `pages.css` (page layouts: `.page`, `.auth`, `.prose`, `.notfound`), `panel.css` (artist wizard and
+  panel: steps, upload zone, materials, checklist, inbox), `editor.css` (the owner's editor above the
+  preview; loaded only there, scoped to `.editor`, because the artist page skips the design system), every component and state at
   `/_styleguide/` (DEBUG).
   New UI uses these classes and `var(--…)` tokens; a new colour pair goes into `apps/core/design.py`.
 - `static/vendor/` — vendored front-end libraries and fonts with a `VERSION` note. No CDNs (D11).
@@ -89,6 +91,10 @@ yourself; do not rely on automatic skill loading, which is unreliable in a subfo
   CSRF-protected (no `csrf_exempt`); never put e-mails, tokens or IPs into log messages or URLs.
 - Time zone is Europe/Warsaw with `USE_TZ = True`: store aware datetimes, use `django.utils.timezone`.
 - Hosting is undecided (D91): no provider-specific code or settings.
+
+## Visual gate (US-12.8)
+- **Reviewer:** on a PR that changes `templates/`, `apps/*/templates/` or `static/`, open the CI artefact `screens-<sha>` (six pages × 360 and 1440 px, from `tests/e2e/test_visual_gate.py`) and judge the screens against `.claude/skills/web-design-guidelines/` and D142 (warm, trustworthy, schools first, plain Polish). A green job only means no overflow and no critical axe violation; the look is your call.
+- **Builder:** run `uv run pytest tests/e2e/test_visual_gate.py` against your local app before the PR and look at `e2e-screenshots/visual/`. The workflow is staged in `docs/ci/artysci-dla-szkol-visual.yml` until the owner moves it to `.github/workflows/`.
 
 ## Lessons from reviews
 - Account flows that take an e-mail address (change e-mail, register, reset) must leave the same state and show the same UI whether the address is free or taken: no early return that skips creating or closing the `EmailChangeRequest`. Add a test that compares both cases (PR #116).

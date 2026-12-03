@@ -2,6 +2,8 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 
+from apps.artists import demo
+
 pytestmark = pytest.mark.django_db
 
 
@@ -10,7 +12,7 @@ def test_seed_creates_expected_counts_and_is_idempotent(capsys):
     first = get_user_model().objects.count()
     capsys.readouterr()
     call_command("seed")
-    assert first == 15
+    assert first == 15 + demo.DEMO_COUNT
     assert get_user_model().objects.count() == first
     assert "created 0 artists, 0 institutions" in capsys.readouterr().out
 
@@ -24,8 +26,10 @@ def test_seed_users_have_their_roles_idempotently():
     call_command("seed")
     users = get_user_model().objects
     assert role_of(users.get(email="artysta01@example.invalid")) is Role.ARTIST
+    assert role_of(users.get(email="demo01@example.invalid")) is Role.ARTIST
     assert role_of(users.get(email="szkola05@example.invalid")) is Role.INSTITUTION
-    assert Artist.objects.count() == 10 and InstitutionMember.objects.count() == 5
+    assert Artist.objects.count() == 10 + demo.DEMO_COUNT
+    assert InstitutionMember.objects.count() == 5
     assert all(role_of(user) in (Role.ARTIST, Role.INSTITUTION) for user in users.all())
 
 

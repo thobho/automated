@@ -22,7 +22,8 @@ class PageVersion(models.Model):
     source = models.CharField(max_length=12, choices=Source.choices)
     content = models.JSONField(default=dict)
     locks = models.JSONField(default=list, blank=True)
-    # The registry row of the AI run this version came from (generated, regenerated).
+    # The registry row of the AI run this version came from (generated, regenerated; for a
+    # restored version, the run its text came from: US-3.8).
     generation = models.ForeignKey(
         "quality.Generation", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )

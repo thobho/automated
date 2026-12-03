@@ -51,6 +51,7 @@ def make_ready(email="gotowy@example.invalid", name=None, *, consent=True) -> Ar
             [],
             0,
             Generation.Status.READY,
+            report={"ok": True, "hard": [], "soft": [], "standard": {"passed": True}},
         )
     )
     return artist

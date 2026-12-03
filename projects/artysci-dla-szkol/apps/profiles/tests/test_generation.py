@@ -13,7 +13,7 @@ from apps.profiles.models import AICall
 from apps.quality import services as quality
 from apps.quality.models import Generation
 
-from .factories import SITE_EMAIL, add_material, make_seed_artist, valid_profile
+from .factories import SITE_EMAIL, FakeWithReview, add_material, make_seed_artist, valid_profile
 
 pytestmark = pytest.mark.django_db
 
@@ -21,7 +21,7 @@ pytestmark = pytest.mark.django_db
 @pytest.fixture
 def client(monkeypatch):
     """Install a fake client; tests set `.reply` and read `.requests`."""
-    fake = ai.FakeClient(cost_usd="0.002", model="fake/model-1", reply=json.dumps(valid_profile()))
+    fake = FakeWithReview(cost_usd="0.002", model="fake/model-1", reply=json.dumps(valid_profile()))
     monkeypatch.setattr(ai, "get_client", lambda: fake)
     return fake
 
@@ -56,8 +56,9 @@ def test_request_then_job_gives_a_ready_generation(artist, client, queue):
     versions = {(c.kind, c.name): c.version for c in record.components.all()}
     assert versions[("schema", "profile")] == "0.2"
     assert versions[("instructions", "profile_draft")] == "0.5"
-    assert record.cost_usd == Decimal("0.002") == AICall.objects.get().cost_usd
-    assert AICall.objects.get().profile_generation_id == record.pk
+    draft = AICall.objects.get(purpose="profile_draft")
+    assert draft.cost_usd == Decimal("0.002") and draft.profile_generation_id == record.pk
+    assert record.cost_usd == Decimal("0.004")  # the draft and the reviewer's call (T48)
     assert quality.generation_summary(record)["status"] == "ready"
 
 

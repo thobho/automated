@@ -261,11 +261,18 @@ jobs:
           from django.conf import settings
           from django.contrib.auth import get_user_model
           from django.test import Client
-          from apps.artists.models import Artist, Offer
+          from django.utils import timezone
+          from apps.artists.models import Artist, Offer, PublicationStatus
+          from apps.catalog.models import CatalogEntry
           user = get_user_model().objects.create_user(email='lighthouse@example.invalid')
           artist = Artist.objects.create(user=user, name='Zespół Żółw', city='Wrocław')
           for i in range(8):
               Offer.objects.create(artist=artist, title=f'Spektakl {i + 1}', description='Opis', price_on_request=True, position=i)
+          # Six published artists for the home page teaser (US-12.3).
+          for i in range(6):
+              other = get_user_model().objects.create_user(email=f'lighthouse-{i}@example.invalid')
+              published = Artist.objects.create(user=other, name=f'Teatr Lighthouse {i + 1}', slug=f'teatr-lighthouse-{i + 1}', city='Kraków', publication_status=PublicationStatus.PUBLISHED)
+              CatalogEntry.objects.create(artist=published, slug=published.slug, name=published.name, artist_type='theatre', voivodeships=['malopolskie'], age_groups=['kindergarten'], published_at=timezone.now())
           client = Client()
           client.force_login(user)
           open('$RUNNER_TEMP/session', 'w').write(client.cookies[settings.SESSION_COOKIE_NAME].value)
@@ -315,6 +322,31 @@ jobs:
           cp "$RUNNER_TEMP/lighthouse-${median#* }.json" "$RUNNER_TEMP/lighthouse.json"
           echo "median LCP: ${median% *} ms (budget 2500 ms)"
           jq -e '.audits["largest-contentful-paint"].numericValue <= 2500' "$RUNNER_TEMP/lighthouse.json"
+      # US-12.3: the home page (anonymous visitor, teaser with 6 artists) scores >= 85 for
+      # mobile performance. Same median-of-3 and NO_NAVSTART retry as above.
+      - name: Lighthouse mobile, median performance score of 3 runs on / >= 85
+        run: |
+          for sample in 1 2 3; do
+            out="$RUNNER_TEMP/lighthouse-home-$sample.json"
+            for attempt in 1 2 3; do
+              npx --yes lighthouse@12 http://127.0.0.1:8000/ \
+                --only-categories=performance --form-factor=mobile --quiet \
+                --chrome-flags="--headless=new --no-sandbox --renderer-process-limit=1" \
+                --output=json --output-path="$out" \
+                && jq -e '.categories.performance.score != null' "$out" >/dev/null \
+                && break
+              echo "Lighthouse home sample $sample, run $attempt failed to produce a report"
+              [ "$attempt" = 3 ] && exit 1
+              sleep 5
+            done
+            echo "home sample $sample score: $(jq '.categories.performance.score' "$out")"
+          done
+          median=$(for s in 1 2 3; do
+            echo "$(jq '.categories.performance.score' "$RUNNER_TEMP/lighthouse-home-$s.json") $s"
+          done | sort -n | sed -n 2p)
+          cp "$RUNNER_TEMP/lighthouse-home-${median#* }.json" "$RUNNER_TEMP/lighthouse-home.json"
+          echo "home median performance score: ${median% *} (budget 0.85)"
+          jq -e '.categories.performance.score >= 0.85' "$RUNNER_TEMP/lighthouse-home.json"
       - name: Server log
         if: failure()
         run: cat "$RUNNER_TEMP/server.log"
@@ -322,5 +354,7 @@ jobs:
         if: always()
         with:
           name: lighthouse-report
-          path: ${{ runner.temp }}/lighthouse.json
+          path: |
+            ${{ runner.temp }}/lighthouse.json
+            ${{ runner.temp }}/lighthouse-home.json
           if-no-files-found: warn

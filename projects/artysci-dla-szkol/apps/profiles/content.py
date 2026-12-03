@@ -81,6 +81,7 @@ class PhotoItem:
     url: str
     alt: str = ""
     srcset: str = ""  # "url 480w, url 960w" when several sizes are stored; empty = one size
+    flagged: bool = False  # stock, screenshot/AI or poster flag (T48): never in the gallery
 
 
 @dataclass
@@ -119,8 +120,13 @@ class PageContent:
         self.videos = [v for v in self.videos if v.src or v.link_url]
 
     @property
+    def gallery_photos(self) -> list[PhotoItem]:
+        """Photos without a blocking flag: only these count towards the gallery and are shown."""
+        return [photo for photo in self.photos if not photo.flagged]
+
+    @property
     def show_gallery(self) -> bool:
-        return len(self.photos) >= MIN_GALLERY_PHOTOS
+        return len(self.gallery_photos) >= MIN_GALLERY_PHOTOS
 
     @property
     def offer_block(self) -> OfferBlock:
@@ -212,14 +218,19 @@ def _video_title(material, number: int) -> str:
 
 def _media_items(shown, name: str, alts: dict) -> tuple[list[PhotoItem], list[VideoItem]]:
     """`alts` maps material ids to the artist's alt text (a missing one gives the fallback)."""
-    from apps.artists import materials
+    from apps.artists import checks, materials
     from apps.artists.models import MaterialKind
 
     photos, videos = [], []
     for material in shown:
         if material.kind == MaterialKind.PHOTO:
             alt = photo_alt(alts.get(material.pk, ""), name, len(photos) + 1)
-            photos.append(PhotoItem(materials.file_url(material), alt))
+            flags = {*(material.flags or []), *(material.origin_flags or [])}
+            photos.append(
+                PhotoItem(
+                    materials.file_url(material), alt, flagged=bool(flags & checks.BLOCKING_FLAGS)
+                )
+            )
         elif material.kind == MaterialKind.VIDEO and materials.file_url(material):
             videos.append(
                 VideoItem(
