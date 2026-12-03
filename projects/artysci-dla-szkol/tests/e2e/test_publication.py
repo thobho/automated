@@ -17,7 +17,7 @@ def _seed():
 
     from apps.artists.models import ArtistAudience, ArtistVoivodeship
     from apps.profiles import generation, pages
-    from apps.profiles.tests.factories import make_seed_artist, valid_profile
+    from apps.profiles.tests.factories import PASSED_REPORT, make_seed_artist, valid_profile
     from apps.quality import services as quality
     from apps.quality.models import Generation
     from apps.trust import services as trust
@@ -40,6 +40,7 @@ def _seed():
             [],
             0,
             Generation.Status.READY,
+            report=PASSED_REPORT,
         )
     )
     client = Client()

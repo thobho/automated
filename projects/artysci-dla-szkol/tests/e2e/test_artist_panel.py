@@ -38,7 +38,12 @@ def _seed():
     from apps.institutions.models import InstitutionMember
     from apps.profiles import pages
     from apps.profiles.generator_components import COMPONENTS
-    from apps.profiles.tests.factories import add_material, make_seed_artist, valid_profile
+    from apps.profiles.tests.factories import (
+        PASSED_REPORT,
+        add_material,
+        make_seed_artist,
+        valid_profile,
+    )
     from apps.quality import services as quality
     from apps.quality.models import Generation
     from apps.trust import services as trust
@@ -74,7 +79,7 @@ def _seed():
     gaps = [{"code": "no_max_audience", "message": "Brak liczby widzów"}]
     record = quality.start_generation(artist, Generation.Trigger.MANUAL, COMPONENTS)
     record = quality.finish_generation(
-        record, valid_profile(gaps=gaps), [], 0, Generation.Status.READY
+        record, valid_profile(gaps=gaps), [], 0, Generation.Status.READY, report=PASSED_REPORT
     )
     pages.record_generated(record)
 

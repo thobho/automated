@@ -162,6 +162,22 @@ def _validator_summary(generation: Generation) -> dict:
     }
 
 
+STOP_REASONS = ("AICapExceeded", "AIDisabled")  # `ReviewStop` reasons kept by the standard
+
+
+def _outcome_of(standard: dict) -> reviewer.ReviewResult:
+    """The review part of a stored `report["standard"]`."""
+    scores = standard.get("scores") or {}
+    if scores:
+        return reviewer.ReviewResult(reviewer.OK, scores=scores, problems=standard["problems"])
+    reasons = [
+        (f.get("details") or {}).get("reason", "")
+        for f in standard.get("failed", [])
+        if f["code"] == "review_missing"
+    ]
+    return reviewer.ReviewResult(reviewer.MISSING, (reasons or [""])[0])
+
+
 def _evaluate_package(run: EvaluationRun, package: dict) -> PackageEvaluation:
     """Raises `_Stop` (nothing stored) when the AI cannot be called any more."""
     slug = package["slug"]
@@ -184,10 +200,23 @@ def _evaluate_package(run: EvaluationRun, package: dict) -> PackageEvaluation:
             {"kind": r.kind, "detail": r.detail, "passed": r.passed, "message": r.message}
             for r in testset.check_expectations(package, generation.result)
         ]
+    held = ((generation.report or {}).get("standard")) or {}
+    review_cost = Decimal(0)
     if generation.status == Generation.Status.ERROR:
         outcome = reviewer.ReviewResult(reviewer.MISSING, "generacja zakończyła się błędem")
         call_ids = []
-    else:
+    elif held.get("reviewed"):
+        # The production gate (T48) already made the review call, linked to the generation and
+        # counted in its cost: the lab reuses it instead of paying for a second one.
+        outcome = _outcome_of(held)
+        if outcome.status == reviewer.MISSING and outcome.reason in STOP_REASONS:
+            raise _Stop(generation.cost_usd or Decimal(0))  # a cap or the kill switch at the review
+        call_ids = list(
+            AICall.objects.filter(profile_generation=generation, purpose=reviewer.PURPOSE)
+            .order_by("pk")
+            .values_list("pk", flat=True)
+        )
+    else:  # the hard rules failed: no gate review, the lab still scores the draft
         last_call = AICall.objects.order_by("-pk").values_list("pk", flat=True).first() or 0
         try:
             outcome = reviewer.review(artist, generation.result)
@@ -199,9 +228,9 @@ def _evaluate_package(run: EvaluationRun, package: dict) -> PackageEvaluation:
                 .order_by("pk")
                 .values_list("pk", flat=True)
             )
-    review_cost = sum(
-        AICall.objects.filter(pk__in=call_ids).values_list("cost_usd", flat=True), Decimal(0)
-    )
+        review_cost = sum(
+            AICall.objects.filter(pk__in=call_ids).values_list("cost_usd", flat=True), Decimal(0)
+        )
     scores = {SCORE_FIELDS[name]: outcome.scores.get(name) for name in reviewer.DIMENSIONS}
     return PackageEvaluation.objects.create(
         run=run,
@@ -210,7 +239,7 @@ def _evaluate_package(run: EvaluationRun, package: dict) -> PackageEvaluation:
         package_hash=testset.package_digest(package),
         generation=generation,
         generation_status=generation.status,
-        hard_pass=generation.status == Generation.Status.READY,
+        hard_pass=bool((generation.report or {}).get("ok")),
         validator=_validator_summary(generation),
         expectations=expectations,
         problems=outcome.problems,

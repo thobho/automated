@@ -96,6 +96,11 @@ def _section_context(artist) -> dict:
         version = pages.current_version(artist)
         if version is None or record.finished_at > version.created_at:
             error = record.warnings[0]
+    elif record.status == Generation.Status.REVIEW and (
+        pages.current_version(artist) is None
+        or record.finished_at > pages.current_version(artist).created_at
+    ):
+        error = _("Nowy tekst czeka na przegląd. Zostawiliśmy obecną wersję.")
     return {"section_running": running, "section_error": error}
 
 

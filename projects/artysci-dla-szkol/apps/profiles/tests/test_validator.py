@@ -25,7 +25,7 @@ from apps.profiles.validator import (
 )
 from apps.quality.models import Generation
 
-from .factories import add_material, make_seed_artist, valid_profile
+from .factories import FakeWithReview, add_material, make_seed_artist, valid_profile
 
 SOURCE_TEXT = (
     "Teatr Kwiatki gra spektakle we Wrocławiu. Cennik: 1 200 zł za spektakl, "
@@ -427,7 +427,7 @@ def test_not_ready_and_without_consent_materials_are_not_sources(artist):
 
 @pytest.fixture
 def client(monkeypatch):
-    fake = ai.FakeClient(cost_usd="0.002", model="fake/model-1", reply=json.dumps(valid_profile()))
+    fake = FakeWithReview(cost_usd="0.002", model="fake/model-1", reply=json.dumps(valid_profile()))
     monkeypatch.setattr(ai, "get_client", lambda: fake)
     return fake
 

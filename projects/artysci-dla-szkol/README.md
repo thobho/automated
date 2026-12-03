@@ -1468,3 +1468,20 @@ belongs to the artist and is published).
 ### Visual gate (US-12.8, T77)
 
 `tests/e2e/test_visual_gate.py` opens six pages (home, catalog, login, one wizard step, the inquiry form, the artist inbox) at 360 and 1440 px, saves full-page screenshots to `e2e-screenshots/visual/` and fails, naming the page, on horizontal overflow or a critical axe violation (a deliberately overflowing fixture page proves it). Run: `uv sync --group e2e && uv run pytest tests/e2e/test_visual_gate.py --base-url http://127.0.0.1:8000`. The CI workflow (runs only when `templates/`, `apps/*/templates/` or `static/` change; uploads artefact `screens-<sha>`) is staged in `docs/ci/artysci-dla-szkol-visual.yml` until the owner moves it to `.github/workflows/`. No pixel-diff baselines: the reviewer judges the screens (see CLAUDE.md).
+
+### Page quality standard (US-3.8, T48, D149)
+
+A generation of a real artist becomes a page version (`gotowa`) only when `apps/quality/standard.py`
+(`check_standard`) passes: all hard rules (after repair), the independent reviewer scores at least
+`MIN_REVIEW_SCORE = 4` in each of the six dimensions (one extra AI call, linked to the generation),
+and the main photo, if any, passes `checks.can_be_main`. Otherwise the generation is `do przeglądu`
+with no version; scores, failed thresholds (codes `hard_rules`, `review_missing`, `score_<dimension>`,
+`hero_photo`) and the reviewer's problems with quotes are in `Generation.report["standard"]` and in the
+admin review queue (the artist only sees „Profil czeka na przegląd”). A reply that is invalid, an AI
+error, the cost cap and the kill switch never pass; no review call is made after failed hard rules.
+Section regeneration uses the same check. An admin approving a held generation overrides the
+thresholds. The gallery shows only photos without the stock, screenshot/AI and poster flags and needs
+four of them. Publication has a blocker `standard` for a current version whose generation neither
+passed nor was approved (versions from before T48 included; published pages stay up). Events:
+`page_standard_passed` and `page_standard_failed` (threshold codes only). Tests:
+`apps/profiles/tests/test_standard.py`, browser test `tests/e2e/test_page_standard.py`.
