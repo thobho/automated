@@ -73,13 +73,18 @@ class Component:
     @property
     def content_hash(self) -> str:
         # Not cached: the registry test must see the content as it is on disk now.
-        # Name, length and bytes of each file, so moving bytes between files changes the hash.
+        return self.hash_with(lambda path: _resolve(path).read_bytes())
+
+    def hash_with(self, read) -> str:
+        """The content hash with `read(path) -> bytes` supplying the files (the gate hashes the
+        files of another git ref this way). Name, length and bytes of each file, so moving bytes
+        between files changes the hash."""
         digest = hashlib.sha256()
         if self.content is not None:
             digest.update(b"content\0" + self.content.encode())
         else:
             for path in self.files:
-                data = _resolve(path).read_bytes()
+                data = read(path)
                 digest.update(f"file\0{path}\0{len(data)}\0".encode() + data)
         return digest.hexdigest()
 

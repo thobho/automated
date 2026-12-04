@@ -37,3 +37,39 @@ VALIDATOR = registry.register(
 )
 
 COMPONENTS = (INSTRUCTIONS, SCHEMA, VALIDATOR)
+
+# The public page template (US-11.4): its files and the page stylesheets. Recorded with every
+# generation, but not part of `COMPONENTS` and so not of the generator bundle hash: it does not
+# change the profile text (its pages are measured by the T44 workflow on every template PR).
+_TEMPLATE_DIR = "apps/profiles/templates/profiles/"
+TEMPLATE_VERSION = "0.1"
+TEMPLATE = registry.register(
+    Component(
+        "template",
+        "profile_page",
+        TEMPLATE_VERSION,
+        files=(
+            *(
+                _TEMPLATE_DIR + name
+                for name in (
+                    "page.html",
+                    "_start.html",
+                    "_facts.html",
+                    "_about.html",
+                    "_schools.html",
+                    "_offer.html",
+                    "_offer_card.html",
+                    "_videos.html",
+                    "_photos.html",
+                    "_faq.html",
+                    "_inquiry.html",
+                    "_theme_switch.html",
+                )
+            ),
+            "static/profiles/page.css",
+            "static/profiles/themes.css",
+            "static/profiles/page.js",
+        ),
+    )
+)
+RECORDED_COMPONENTS = (*COMPONENTS, TEMPLATE)  # what a generation records

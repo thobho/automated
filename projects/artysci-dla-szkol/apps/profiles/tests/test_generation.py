@@ -9,6 +9,7 @@ from procrastinate.contrib.django import app
 
 from apps.artists.models import MaterialKind, TextStatus
 from apps.profiles import ai, generation
+from apps.profiles.generator_components import TEMPLATE_VERSION
 from apps.profiles.models import AICall
 from apps.quality import services as quality
 from apps.quality.models import Generation
@@ -56,6 +57,7 @@ def test_request_then_job_gives_a_ready_generation(artist, client, queue):
     versions = {(c.kind, c.name): c.version for c in record.components.all()}
     assert versions[("schema", "profile")] == "0.2"
     assert versions[("instructions", "profile_draft")] == "0.5"
+    assert versions[("template", "profile_page")] == TEMPLATE_VERSION  # US-11.4
     draft = AICall.objects.get(purpose="profile_draft")
     assert draft.cost_usd == Decimal("0.002") and draft.profile_generation_id == record.pk
     assert record.cost_usd == Decimal("0.004")  # the draft and the reviewer's call (T48)

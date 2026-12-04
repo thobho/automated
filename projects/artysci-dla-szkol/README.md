@@ -773,6 +773,45 @@ running server that uses the same database. Needs `QUALITY_LAB_ENABLED` and, for
   call, counted at 4,000 tokens each in the cost plan so the per-call and daily caps hold. Image
   bytes are not scrubbed, logged or stored in `AICall`.
 
+## Generator change gate (US-11.4, D13, D14)
+
+A change to the generator is compared with the version in use on the whole test set before it
+can merge. **The generator version** is `manage.py generator_bundle`: one hash over the generator
+`COMPONENTS` (instructions, schema, validator: version and content hash) and the pinned default
+`AI_MODEL` of `config/settings/base.py` (an env variable on a server is not covered). The public
+page template (`template:profile_page`: page templates and stylesheets) is recorded with every
+generation but is not in the hash: it does not change the profile text; its pages are measured by
+the T44 workflow on every template PR. A template change needs a version bump and
+`generator_manifest --write`, as any component.
+
+**Procedure for a PR that changes the generator** (bump the component version first):
+1. Evaluate the base checkout: `uv run python manage.py evaluate_testset --key-file <env> --output baseline.json`
+   (add `measure_testset_pages` if page metrics should be compared). Resume with `--resume <run>`
+   the next day when the daily cap stops it.
+2. The same on the candidate (your branch): `... --output candidate.json`.
+3. `uv run python manage.py compare_versions baseline.json candidate.json [--screenshots <dir> <dir>] --output out/`
+   writes `comparison.json`, `comparison.md` and `comparison.html` (both versions of each
+   package side by side; all text escaped, no script, nothing from the network). It refuses reports
+   with another package set, reviewer versions or reviewer model.
+4. `uv run python manage.py gate_record baseline.json candidate.json --base origin/main` writes
+   `apps/quality/gates/<bundle hash>.json` (scores and hard-rule results per package, no profile
+   texts). Commit it. Paste `out/comparison.md` into the PR.
+5. CI runs `manage.py gate_check --base origin/<base>` (no AI, no secrets): unchanged bundle =
+   pass; changed = a record for the new hash whose baseline is the base branch's hash, with the
+   current package set hash and numbers that pass the gate, recomputed (the stored verdict is not
+   trusted). The base version needs a record too: the first one is made from a clean run of the base
+   with `gate_record --baseline-only report.json` (kind `baseline`, no verdict).
+
+**The gate (D13, no other thresholds):** every candidate package ended `gotowa` with no hard
+finding and a review score; the overall mean (the mean of the six dimension means, both versions
+rounded to 2 decimals) is at least the baseline's; no dimension is lower by more than 0.3. A
+`brak oceny` package or an incomplete run is "not passed". Page metrics, expectations and cost are
+shown, they do not decide. **D14:** a generator PR needs the approval of the owner; CI checks the
+measured gate, not the person (a branch or merge rule of the repository must require the human).
+**When the package set changes** (a package added or edited) every record is stale: evaluate the
+base and the candidate again on the new set and record both. A checked-in record
+for a version already in `main` stays valid as its base record.
+
 ## Katalog błędów (US-11.7)
 
 Każdy znaleziony błąd generatora ma typ, sposób zapobiegania i przypadek regresji. Katalog:

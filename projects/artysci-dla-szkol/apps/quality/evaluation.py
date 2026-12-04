@@ -30,6 +30,7 @@ from apps.profiles import generation as profile_generation
 from apps.profiles.ai import budget
 from apps.profiles.ai.errors import AICapExceeded, AIDisabled
 from apps.profiles.generator_components import COMPONENTS as GENERATOR_COMPONENTS
+from apps.profiles.generator_components import RECORDED_COMPONENTS
 from apps.profiles.models import AICall
 from apps.quality import catalog, reviewer, services, testset
 from apps.quality.models import EvaluationRun, Generation, PackageEvaluation, PageMetrics
@@ -185,7 +186,7 @@ def _evaluate_package(run: EvaluationRun, package: dict) -> PackageEvaluation:
     if _cap_reached():
         raise _Stop
     artist = testset.load_package(slug)
-    record = services.start_generation(artist, Generation.Trigger.MANUAL, GENERATOR_COMPONENTS)
+    record = services.start_generation(artist, Generation.Trigger.MANUAL, RECORDED_COMPONENTS)
     generation = profile_generation.run_generation(record.pk)
     if (
         generation.status == Generation.Status.ERROR

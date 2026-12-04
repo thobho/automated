@@ -33,7 +33,9 @@ from apps.quality import standard
 from apps.quality.models import Generation
 
 from . import ai, inputs, pages, repair, validation, validator
-from .generator_components import COMPONENTS, INSTRUCTIONS
+from .generator_components import INSTRUCTIONS, RECORDED_COMPONENTS
+
+COMPONENTS = RECORDED_COMPONENTS  # what a generation records: the generator plus the template
 
 logger = logging.getLogger("apps.profiles.generation")
 
@@ -101,7 +103,7 @@ def request_generation(artist: Artist, trigger: str, *, section: str = "") -> Ge
         Artist.objects.select_for_update().filter(pk=artist.pk).first()  # one request at a time
         if Generation.objects.filter(artist=artist, status=Generation.Status.RUNNING).exists():
             raise GenerationRefused(_("Generowanie profilu już trwa. Poczekaj na wynik."))
-        generation = quality.start_generation(artist, trigger, COMPONENTS)
+        generation = quality.start_generation(artist, trigger, RECORDED_COMPONENTS)
     # After the commit, so the job always finds the row.
     try:
         if section:

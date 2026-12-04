@@ -246,9 +246,9 @@ def create_synthetic_version(artist: Artist, content: dict, source: str) -> Page
     so these pages can be published without a real reviewer call. Real artists never use this."""
     from apps.quality import services as quality
 
-    from .generator_components import COMPONENTS
+    from .generator_components import RECORDED_COMPONENTS
 
-    record = quality.start_generation(artist, Generation.Trigger.MANUAL, COMPONENTS)
+    record = quality.start_generation(artist, Generation.Trigger.MANUAL, RECORDED_COMPONENTS)
     finished = quality.finish_generation(
         record,
         None,

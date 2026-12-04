@@ -92,6 +92,9 @@ yourself; do not rely on automatic skill loading, which is unreliable in a subfo
 - Time zone is Europe/Warsaw with `USE_TZ = True`: store aware datetimes, use `django.utils.timezone`.
 - Hosting is undecided (D91): no provider-specific code or settings.
 
+## Generator gate (US-11.4, D13, D14)
+- A change to the instructions, the profile schema, the validator or the default `AI_MODEL` changes the bundle hash (`manage.py generator_bundle`) and CI (`gate_check`) then needs `apps/quality/gates/<hash>.json` from a measured comparison (README "Generator change gate"). Do not hand-edit a record; D14: such a PR needs the owner's approval, so say so in **Action for you**.
+
 ## Visual gate (US-12.8)
 - **Reviewer:** on a PR that changes `templates/`, `apps/*/templates/` or `static/`, open the CI artefact `screens-<sha>` (six pages × 360 and 1440 px, from `tests/e2e/test_visual_gate.py`) and judge the screens against `.claude/skills/web-design-guidelines/` and D142 (warm, trustworthy, schools first, plain Polish). A green job only means no overflow and no critical axe violation; the look is your call.
 - **Builder:** run `uv run pytest tests/e2e/test_visual_gate.py` against your local app before the PR and look at `e2e-screenshots/visual/`. CI runs the same test in `.github/workflows/artysci-dla-szkol-visual.yml` on every PR that changes templates or styles.

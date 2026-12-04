@@ -100,6 +100,10 @@ jobs:
         run: uv run python manage.py makemigrations --check --dry-run
       - name: pytest (PostgreSQL 17 + MinIO)
         run: uv run pytest -ra --cov --cov-report=xml --cov-report=term
+      # T45 (US-11.4, D13): a change to the generator bundle needs a recorded comparison against the base.
+      - name: Generator quality gate
+        if: github.event_name == 'pull_request'
+        run: uv run python manage.py gate_check --base origin/${{ github.base_ref }}
       - name: Coverage on changed code >= 85%
         if: github.event_name == 'pull_request'
         run: >-
