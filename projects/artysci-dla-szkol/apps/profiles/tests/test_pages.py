@@ -11,7 +11,7 @@ from apps.profiles.models import PageVersion
 from apps.quality import services as quality
 from apps.quality.models import Generation
 
-from .factories import make_seed_artist, valid_profile
+from .factories import FakeWithReview, make_seed_artist, valid_profile
 
 pytestmark = pytest.mark.django_db
 
@@ -20,7 +20,7 @@ PREVIEW = "/panel/podglad/"
 
 @pytest.fixture
 def fake(monkeypatch):
-    client = ai.FakeClient(reply=json.dumps(valid_profile()), cost_usd="0.001")
+    client = FakeWithReview(reply=json.dumps(valid_profile()), cost_usd="0.001")
     monkeypatch.setattr(ai, "get_client", lambda: client)
     return client
 

@@ -86,6 +86,7 @@ class _Draft:
     data: dict  # `content.page_data`
     theme: str
     version_number: int | None  # None = no version yet
+    standard_ok: bool = True  # the version passed the page quality standard or an admin (T48)
 
 
 def _draft(artist: Artist) -> _Draft:
@@ -97,6 +98,7 @@ def _draft(artist: Artist) -> _Draft:
         data=page_data(artist, materials),
         theme=theme_for(artist),
         version_number=version.number if version else None,
+        standard_ok=pages.standard_passed(artist, version),
     )
 
 
@@ -126,6 +128,14 @@ def _blockers(artist: Artist, draft: _Draft) -> list[Blocker]:
         )
     elif not (draft.content["about"] or "").strip():
         blockers.append(Blocker("about", _("Brak tekstu „O artyście”."), "profiles:preview"))
+    if draft.version_number is not None and not draft.standard_ok:
+        blockers.append(
+            Blocker(
+                "standard",
+                _("Profil czeka na przegląd: wygeneruj go ponownie albo poczekaj na decyzję."),
+                "profiles:generation",
+            )
+        )
     if not draft.data["offers"]:
         blockers.append(
             Blocker("offer", _("Brak oferty: dodaj co najmniej jedną."), "artists:offers")

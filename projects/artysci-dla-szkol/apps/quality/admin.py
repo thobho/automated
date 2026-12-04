@@ -3,7 +3,7 @@ import json
 from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.helpers import ActionForm
-from django.utils.html import format_html_join
+from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _
 
 from . import services
@@ -108,6 +108,7 @@ class ReviewQueueAdmin(ReadOnlyAdmin):
         "status",
         "repair_rounds",
         "remaining_findings",
+        "standard_result",
         "stopped",
         "warnings_list",
         "started_at",
@@ -128,6 +129,24 @@ class ReviewQueueAdmin(ReadOnlyAdmin):
         hard = (obj.report or {}).get("hard", [])
         return format_html_join(
             " | ", "[{}] {}: {}", ((h["rule"], h["path"], h["message"]) for h in hard)
+        )
+
+    @admin.display(description=_("standard jakości strony"))
+    def standard_result(self, obj):
+        """Scores, failed thresholds and the reviewer's problems with quotes (US-3.8)."""
+        standard = (obj.report or {}).get("standard")
+        if not standard:
+            return "—"
+        scores = ", ".join(f"{name}: {score}" for name, score in standard.get("scores", {}).items())
+        failed = [(f["code"], f["reason"]) for f in standard.get("failed", [])]
+        problems = [
+            (p["dimension"], p["quote"], p["explanation"]) for p in standard.get("problems", [])
+        ]
+        return format_html(
+            "<p>{}</p><ul>{}</ul><ul>{}</ul>",
+            scores or "—",
+            format_html_join("", "<li>[{}] {}</li>", failed),
+            format_html_join("", "<li>[{}] „{}” — {}</li>", problems),
         )
 
     @admin.display(description=_("powód przerwania poprawek"))

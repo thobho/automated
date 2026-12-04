@@ -1013,7 +1013,7 @@ def _ensure_page(artist: Artist, spec: DemoArtist) -> int:
 
     if pages.current_version(artist) is not None:
         return 0
-    pages.create_version(artist, spec.content(), PageVersion.Source.EDITED, [])
+    pages.create_synthetic_version(artist, spec.content(), PageVersion.Source.EDITED)
     return 1
 
 

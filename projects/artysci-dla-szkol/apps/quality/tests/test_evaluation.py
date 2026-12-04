@@ -108,7 +108,8 @@ def test_two_packages_give_a_run_with_scores_problems_and_the_summed_cost(script
     rows = list(run.evaluations.order_by("slug"))
     assert [r.slug for r in rows] == SLUGS[:2]
     for row in rows:
-        assert row.generation_status == "ready" and row.hard_pass
+        # uczciwość 3 is below the standard (T48): held for review, the hard rules still passed
+        assert row.generation_status == "review" and row.hard_pass
         assert row.validator["ok"] is True and row.validator["hard"] == []
         assert row.expectations and all("passed" in e for e in row.expectations)
         assert (row.score_wiernosc, row.score_kompletnosc, row.score_uczciwosc) == (5, 4, 3)
@@ -228,7 +229,7 @@ def test_the_report_names_the_catalog_code_next_to_a_validator_finding(script):
     script(draft=bad)
     run = run_with(SLUGS[0])
     report = evaluation.report(run)
-    assert report["format"] == "evaluation-report/2"
+    assert report["format"] == "evaluation-report/3"
     hard = report["packages"][0]["validator"]["hard"]
     by_rule = {f["rule"]: f["catalog"] for f in hard}
     assert by_rule["fakty"] == "fakt-z-nawiasem"
@@ -371,14 +372,11 @@ def test_a_cap_between_generation_and_review_keeps_the_cost_and_resume_redoes_th
 
 def test_the_kill_switch_at_the_review_keeps_the_generation_cost(script, settings, monkeypatch):
     script()
-    real = evaluation.profile_generation.run_generation
 
-    def generate_then_switch_off(pk):
-        generation = real(pk)
-        settings.AI_KILL_SWITCH = True
-        return generation
+    def switched_off(*args, **kwargs):  # the gate's review call meets the kill switch (T48)
+        raise reviewer.ReviewStop("AIDisabled")
 
-    monkeypatch.setattr(evaluation.profile_generation, "run_generation", generate_then_switch_off)
+    monkeypatch.setattr(reviewer, "review", switched_off)
     run = run_with(SLUGS[0])
     assert run.status == EvaluationRun.Status.INCOMPLETE and run.evaluations.count() == 0
     assert run.cost_usd == Decimal("0.002") == sum(c.cost_usd for c in AICall.objects.all())
@@ -479,7 +477,7 @@ def test_the_command_prints_a_line_per_package_a_summary_and_writes_the_report(
 
     text = report_file.read_text(encoding="utf-8")
     report = json.loads(text)
-    assert report["format"] == "evaluation-report/2"
+    assert report["format"] == "evaluation-report/3"
     assert [p["slug"] for p in report["packages"]] == SLUGS[:2]
     package = report["packages"][0]
     assert package["profile"]["hero"] and package["review"]["scores"]["wiernosc"] == 5

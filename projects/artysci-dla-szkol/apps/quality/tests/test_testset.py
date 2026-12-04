@@ -16,6 +16,7 @@ from apps.artists.models import Artist, Material, Offer, WebsiteImport
 from apps.profiles import ai, generation, inputs, validation, validator
 from apps.profiles.ai.scrub import scrub
 from apps.profiles.generator_components import COMPONENTS
+from apps.profiles.tests.factories import FakeWithReview
 from apps.quality import scripted, services, testset
 from apps.quality.models import Generation, TestsetLoad
 from config.settings.storage import build_storages
@@ -516,7 +517,7 @@ def test_the_scripted_profile_reports_gaps_and_picks_a_usable_main_photo():
 def test_the_existing_generation_job_gives_a_ready_generation(monkeypatch):
     artist = testset.load_package("teatr-lalek-pod-debem")
     reply = json.dumps(scripted.scripted_profile(inputs.build_input(artist)))
-    client = ai.FakeClient(cost_usd="0.002", model="fake/model-1", reply=reply)
+    client = FakeWithReview(cost_usd="0.002", model="fake/model-1", reply=reply)
     monkeypatch.setattr(ai, "get_client", lambda: client)
     record = generation.request_generation(artist, "manual")
     done = generation.run_generation(record.pk)

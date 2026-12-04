@@ -19,6 +19,7 @@ from django.conf import settings
 from django.utils.translation import gettext as _
 
 from apps.quality import services as quality
+from apps.quality import standard
 from apps.quality.models import Generation
 
 from . import ai, inputs, pages, repair, validation, validator
@@ -148,6 +149,7 @@ def run_section(generation_id: int, section: str) -> Generation | None:
                 _("Nowy tekst nie spełnia zasad nawet po poprawkach. Zostawiliśmy obecną wersję."),
                 "invalid",
             )
+        standard_result = standard.check_standard(generation, checked, report, sources)
     except _Failed as failed:
         return _fail(generation, failed, started)
     except Exception:
@@ -156,9 +158,30 @@ def run_section(generation_id: int, section: str) -> Generation | None:
             generation, _Failed(_("Nieoczekiwany błąd generowania."), "unexpected"), started
         )
 
+    # US-3.8: the new text becomes a version only when the page quality standard passes; else it
+    # waits for the admin review and the artist keeps the current version.
+    ready = standard_result.passed
+    report_data = {**report.as_dict(), "standard": standard_result.as_dict()}
     finished = quality.finish_generation(
-        generation, checked, [], rounds, Generation.Status.READY, report=report.as_dict()
+        generation,
+        checked,
+        [],
+        rounds,
+        Generation.Status.READY if ready else Generation.Status.REVIEW,
+        report=report_data,
     )
+    standard.announce(finished, standard_result)
+    if not ready:
+        logger.info(
+            "section held for review",
+            extra={
+                "event": "section_needs_review",
+                "generation": finished.pk,
+                "section": section,
+                "standard_failed": standard_result.codes,
+            },
+        )
+        return finished
     # The version is built from the newest content: an edit made while the job ran is kept.
     latest, latest_locks = pages.current_content(artist)
     new = pages.apply_locks(

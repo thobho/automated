@@ -36,6 +36,7 @@ Docker with Compose, and uv). Run from this folder.
 | Command | What it does |
 | --- | --- |
 | `make up-lite` | `postgres:17` (shared_buffers 64MB, 256m limit) + Mailpit (64m). Fits a 4 GB machine. |
+| `make db-local` | create database `artysci_local` (local runs; the dev instance keeps `artysci`) if missing; `make up-lite` runs it |
 | `make web` | migrate, then `runserver` natively on `127.0.0.1:18001` (talks to the lite stack) |
 | `make worker` | native Procrastinate worker on all queues (see "Background jobs") |
 | `make seed` | synthetic data, idempotent: 10 artists and 16 published demo artists with generated posters, 5 institutions with their roles (`@example.invalid`, no passwords), 6 synthetic RSPO entries, 4 synthetic inquiries (one demo offer, one decline, read marks, one accepted with a performance two days ago), placeholder v1 of each legal document ("PROJEKT – tekst zastępczy…") |
@@ -107,6 +108,19 @@ systemd user units (`deploy/pirx/ads-*.service`): `ads-lite` (Postgres + Mailpit
   - Force a deploy now: `systemctl --user start ads-redeploy.service` (or, to retry a commit that
     hit the cap, `rm ~/runtime/artysci-dla-szkol/failed.commit` first).
   - Check: `systemctl --user list-timers 'ads-*'`.
+- **Databases (T79, D151).** The dev instance uses database `artysci` (`DATABASE_URL` in `pirx.env`).
+  Every local run on pirx (`manage.py`, `make web`, `pytest tests/e2e`, builders' work) uses
+  `artysci_local` in the same Postgres container, so test users never reach the dev catalog.
+  `make up-lite` (or `make db-local`) creates it when missing. `config.settings.dev` and
+  `config.settings.test` refuse to start, and so does the `tests/e2e` session, when the configured
+  database (host, port, name) equals the `DATABASE_URL` in `~/.config/artysci-dla-szkol/pirx.env`;
+  the error names both URLs and the fix (`unset DATABASE_URL`). `config.settings.pirx` is not
+  checked. Mailpit stays shared (a dev inbox only).
+- **Test-data purge.** `make deploy-pirx` runs `manage.py purge_test_data` after `seed`: it deletes
+  users `e2e-*`, `limit*`, `n<digits>` and `fake-*` at `@example.invalid` with their artists, pages,
+  inquiries and files, rebuilds the catalog and prints the counts into the deploy log
+  (`redeploy.log`). `--dry-run` only prints them; it refuses under `config.settings.prod`. Seed
+  (`artysta01..`, `szkola01..`), demo (`demoNN`), `testset-*` and admin accounts are never matched.
 - Status: `systemctl --user status ads-web ads-worker`; logs: `tail -f ~/runtime/artysci-dla-szkol/logs/web.log`.
 - Restart: `systemctl --user restart ads-web ads-worker` (both are back within seconds).
 - Working URLs on pirx itself: `http://127.0.0.1:8100/healthz` (`{"db": "ok"}`), `/readyz`,
@@ -124,7 +138,7 @@ uv run python manage.py makemigrations --check --dry-run --settings=config.setti
 
 | Module | Use | Database |
 | --- | --- | --- |
-| `config.settings.dev` | `manage.py` default, local work | PostgreSQL (`DATABASE_URL`, default local `artysci`) |
+| `config.settings.dev` | `manage.py` default, local work | PostgreSQL (`DATABASE_URL`, default local `artysci_local`; refuses the dev instance's `artysci`) |
 | `config.settings.test` | pytest | `DATABASE_URL`, else SQLite in memory (the only fallback) |
 | `config.settings.prod` | `wsgi.py`/`asgi.py` default | `DATABASE_URL`, required |
 
@@ -707,15 +721,57 @@ uv run python manage.py evaluate_testset [--package <slug>]... [--level weak|med
   Cost is the generation plus the review calls (`AICall`). A finished run and every package row
   are append-only (edits and deletes are refused, like `Generation`). Read-only, staff-only admin:
   `/django-admin/quality/evaluationrun/` and `/django-admin/quality/packageevaluation/`.
-- **JSON report** (`--output`), format `evaluation-report/2` (v2 adds `catalog`, the error catalog code or null, to every validator finding, and `summary.catalog_findings`):
+- **JSON report** (`--output`), format `evaluation-report/3` (v2 adds `catalog`, the error catalog code or null, to every validator finding, and `summary.catalog_findings`; v3 adds `page_metrics` per package:
+  `null` until `measure_testset_pages --run` measured it, see "Page metrics" below):
   `{"format", "run": {id, status, note, level, started_at, finished_at, generator_components,
   reviewer_components, generator_model, reviewer_model, ai_client, package_set_hash, packages, cost_usd},
   "summary": {as printed, plus the failed expectations}, "packages": [{slug, level, package_hash,
   generation: {id, status, repair_rounds, duration_ms, cost_usd}, hard_pass, validator: {ok, hard,
   soft, repair_rounds, repair_stopped}, expectations: [{kind, detail, passed, message}], review:
   {status, reason, scores: {<dimension>: 1-5 or null}, problems: [{dimension, quote, explanation,
-  unverified}]}, profile, cost_usd, duration_ms}]}`. Synthetic data only; no key, prompt or
-  instruction text.
+  unverified}]}, page_metrics, profile, cost_usd, duration_ms}]}`. Synthetic data only; no key,
+  prompt or instruction text.
+
+### Page metrics (US-11.3B)
+
+`uv run python manage.py measure_testset_pages --base-url http://127.0.0.1:8000 --output reports/
+[--run <id>] [--package <slug>]... [--level <level>] [--no-review] [--key-file <dotenv>]`
+measures each package page, the owner preview `/panel/podglad/` of the package artist, against a
+running server that uses the same database. Needs `QUALITY_LAB_ENABLED` and, for the browser,
+`uv sync --group e2e` plus `playwright install chromium`; Lighthouse needs Node (`npx`).
+
+- **Page shown.** With `--run` the profile of the package evaluation's generation; without it the
+  scripted profile (`apps/quality/scripted.py`). Code: `apps/quality/pagemetrics.py`.
+- **Per package.** At 360 px and 1440 px: a full-page screenshot (`<slug>-<width>.png` in the
+  `--output` folder: never in git or public storage) and the axe violations by impact; plus one
+  Lighthouse 12 mobile run (performance score, LCP), with up to 3 attempts as in the `lighthouse`
+  CI job. A missing tool or failed measurement is `brak pomiaru` with the reason, never a score.
+- **Screenshot review** (`apps/quality/screenshots.py`, purpose `page_screenshot_review`, one call
+  per package, components `instructions:page_screenshot_review` and `schema:page_screenshot_review`
+  v0.1): the two screenshots go to a vision model, per width a verdict `ok` / `problem` and
+  problems (`empty_place`, `cut_off_content`, `overlapping_content`, with description and place).
+  It sees no generator reasoning and no validator report. Only for `synthetic` packages (D59), the
+  call is refused in code otherwise. Invalid reply, AI error or cost cap: `brak oceny` with the
+  reason. Without `--key-file` the fake client answers (every verdict `ok`); `--key-file` uses
+  OpenRouter and spends money. `--no-review` skips it.
+- **Storage.** With `--run`, `PageMetrics` (one per `PackageEvaluation`, append-only, migration
+  `0008`) and `page_metrics` in the run's JSON report; measuring a package of a run twice is
+  refused. Without a run the results go only to `page-metrics.json` (format
+  `page-metrics-report/1`: `{format, run, components, failures, packages: [{slug, level, origin,
+  axe: {"360"|"1440": {status, violations: [{id, impact, help, nodes}], by_impact}}, lighthouse:
+  {status, performance, lcp_ms} or {status, reason}, screenshots, review: {status, reason,
+  viewports, call_ids, cost_usd}}]}`) and `summary.md` in the output folder.
+- **Exit code.** Non-zero when a package has no axe or Lighthouse result, a critical axe
+  violation or a Lighthouse mobile score below **85** (`MIN_LIGHTHOUSE_MOBILE`); a low score fails
+  the job (US-3.8). The summary shows each score next to that threshold.
+- **CI.** `.github/workflows/artysci-dla-szkol-pages.yml` runs it with the fake AI client on pull
+  requests that touch `apps/profiles/`, `apps/quality/`, `static/profiles/` or `templates/base.html`
+  (and by hand): job summary table, JSON report and screenshots as an artifact.
+- **Images to AI** (`apps/profiles/ai/images.py`): a message `content` may be a list of parts
+  (`{"type": "text"}`, `{"type": "image", "data": <bytes>}`) only for a caller that passes
+  `allow_images=True`; PNG or JPEG sniffed from the bytes, at most 3 MB per image and 4 images per
+  call, counted at 4,000 tokens each in the cost plan so the per-call and daily caps hold. Image
+  bytes are not scrubbed, logged or stored in `AICall`.
 
 ## Katalog błędów (US-11.7)
 
@@ -1424,7 +1480,7 @@ belongs to the artist and is published).
 - Tests: `apps/inquiries/tests/test_decision.py`, `test_decision_postgres.py` (parallel accepts),
   browser test `tests/e2e/test_inquiry_decision.py`.
 
-### Message threads (US-5.6, D148)
+### Message threads (US-5.6, D152)
 
 - One thread per `InquiryRecipient` row (institution ↔ one artist) at
   `/zapytania/<id>/adresaci/<recipient>/watek/` (`inquiries:thread`, GET + POST, no JavaScript). Only the
@@ -1439,4 +1495,21 @@ belongs to the artist and is published).
 
 ### Visual gate (US-12.8, T77)
 
-`tests/e2e/test_visual_gate.py` opens six pages (home, catalog, login, one wizard step, the inquiry form, the artist inbox) at 360 and 1440 px, saves full-page screenshots to `e2e-screenshots/visual/` and fails, naming the page, on horizontal overflow or a critical axe violation (a deliberately overflowing fixture page proves it). Run: `uv sync --group e2e && uv run pytest tests/e2e/test_visual_gate.py --base-url http://127.0.0.1:8000`. The CI workflow (runs only when `templates/`, `apps/*/templates/` or `static/` change; uploads artefact `screens-<sha>`) is staged in `docs/ci/artysci-dla-szkol-visual.yml` until the owner moves it to `.github/workflows/`. No pixel-diff baselines: the reviewer judges the screens (see CLAUDE.md).
+`tests/e2e/test_visual_gate.py` opens six pages (home, catalog, login, one wizard step, the inquiry form, the artist inbox) at 360 and 1440 px, saves full-page screenshots to `e2e-screenshots/visual/` and fails, naming the page, on horizontal overflow or a critical axe violation (a deliberately overflowing fixture page proves it). Run: `uv sync --group e2e && uv run pytest tests/e2e/test_visual_gate.py --base-url http://127.0.0.1:8000`. The CI workflow (runs only when `templates/`, `apps/*/templates/` or `static/` change; uploads artefact `screens-<sha>`) is `.github/workflows/artysci-dla-szkol-visual.yml`. No pixel-diff baselines: the reviewer judges the screens (see CLAUDE.md).
+
+### Page quality standard (US-3.8, T48, D149)
+
+A generation of a real artist becomes a page version (`gotowa`) only when `apps/quality/standard.py`
+(`check_standard`) passes: all hard rules (after repair), the independent reviewer scores at least
+`MIN_REVIEW_SCORE = 4` in each of the six dimensions (one extra AI call, linked to the generation),
+and the main photo, if any, passes `checks.can_be_main`. Otherwise the generation is `do przeglądu`
+with no version; scores, failed thresholds (codes `hard_rules`, `review_missing`, `score_<dimension>`,
+`hero_photo`) and the reviewer's problems with quotes are in `Generation.report["standard"]` and in the
+admin review queue (the artist only sees „Profil czeka na przegląd”). A reply that is invalid, an AI
+error, the cost cap and the kill switch never pass; no review call is made after failed hard rules.
+Section regeneration uses the same check. An admin approving a held generation overrides the
+thresholds. The gallery shows only photos without the stock, screenshot/AI and poster flags and needs
+four of them. Publication has a blocker `standard` for a current version whose generation neither
+passed nor was approved (versions from before T48 included; published pages stay up). Events:
+`page_standard_passed` and `page_standard_failed` (threshold codes only). Tests:
+`apps/profiles/tests/test_standard.py`, browser test `tests/e2e/test_page_standard.py`.

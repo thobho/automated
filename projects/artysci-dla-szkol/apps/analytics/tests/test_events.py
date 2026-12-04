@@ -38,6 +38,8 @@ def test_catalog_has_the_agreed_events():
         "website_import_finished",
         "profile_generated",
         "profile_published",
+        "page_standard_passed",
+        "page_standard_failed",
         "profile_withdrawn",
         "inquiry_sent",
         "offer_sent",

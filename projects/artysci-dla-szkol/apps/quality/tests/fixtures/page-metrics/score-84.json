@@ -1,0 +1,28 @@
+{
+  "format": "page-metrics-report/1",
+  "run": null,
+  "components": {},
+  "failures": [],
+  "packages": [
+    {
+      "slug": "gliniane-ludki",
+      "level": "weak",
+      "origin": "synthetic",
+      "axe": {
+        "360": {
+          "status": "ok",
+          "violations": [],
+          "by_impact": {"critical": 0, "serious": 0, "moderate": 0, "minor": 0}
+        },
+        "1440": {
+          "status": "ok",
+          "violations": [],
+          "by_impact": {"critical": 0, "serious": 0, "moderate": 0, "minor": 0}
+        }
+      },
+      "lighthouse": {"status": "ok", "performance": 84, "lcp_ms": 2100},
+      "screenshots": {},
+      "review": {"status": "brak oceny", "reason": "test", "viewports": {}}
+    }
+  ]
+}
